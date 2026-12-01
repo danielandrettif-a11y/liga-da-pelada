@@ -1,6 +1,7 @@
 import { ApiError } from "@/modules/shared/domain/api-error";
 import { apiClient } from "@/modules/shared/infrastructure/api-client";
 import type { CallupWithEntries } from "@/lib/actions/callups";
+import { normalizeCallupEntries } from "../domain/normalize-callup-entries";
 
 export class CallupApiError extends ApiError {}
 
@@ -111,10 +112,7 @@ export function httpCallupGateway(backendUrl: string, accessToken?: string): Cal
       }> = await res.json();
       return callups.map((callup) => ({
         ...callup,
-        entries: callup.entries.map((entry) => ({
-          ...entry,
-          status: entry.status === "waitlisted" ? "waitlist" : entry.status,
-        })),
+        entries: normalizeCallupEntries(callup.entries),
       }));
     },
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { createCallupRealtimeRefresh } from "@/lib/callup-realtime-refresh";
 import type { CallupWithEntries } from "@/lib/actions/callups";
 import { apiClient } from "@/modules/shared/infrastructure/api-client";
+import { normalizeCallupEntries } from "../domain/normalize-callup-entries";
 
 const request = apiClient({ fallback: "Não foi possível atualizar a lista." });
 type ListTab = "confirmed" | "waitlist";
@@ -59,7 +60,7 @@ export function useCallupPresence({
           refresh();
           return;
         }
-        setSnapshot({ source: callup, entries: current.entries });
+        setSnapshot({ source: callup, entries: normalizeCallupEntries(current.entries) });
       }).catch(() => {
         if (controller.signal.aborted) return;
         directReadEnabled = false;
@@ -101,7 +102,7 @@ export function useCallupPresence({
       try {
         const current = JSON.parse((event as MessageEvent<string>).data) as Pick<CallupWithEntries, "id" | "updated_at" | "entries">;
         if (current.id !== callup.id) return;
-        setSnapshot({ source: callup, entries: current.entries });
+        setSnapshot({ source: callup, entries: normalizeCallupEntries(current.entries) });
         if (current.updated_at !== callup.updated_at) refresh();
       } catch {
         scheduler.request();
