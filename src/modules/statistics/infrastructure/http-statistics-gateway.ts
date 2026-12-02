@@ -240,7 +240,7 @@ export function httpStatisticsGateway(
     async calculateRoundStats(leagueId, roundId) {
       return requestJson<{ success: boolean; error?: string }>(
         `/api/statistics/leagues/${encodeURIComponent(leagueId)}/rounds/${encodeURIComponent(roundId)}/recalculate`,
-        { method: "POST", headers: authHeaders(true) },
+        { method: "POST", headers: authHeaders() },
       );
     },
 
@@ -287,7 +287,7 @@ export function httpStatisticsGateway(
     async executeReprocessSeason(leagueId) {
       return requestJson<ReprocessExecutionResult>(
         `/api/statistics/leagues/${encodeURIComponent(leagueId)}/reprocess`,
-        { method: "POST", headers: authHeaders(true) },
+        { method: "POST", headers: authHeaders() },
       );
     },
     async getDashboardData(leagueId: string) {
@@ -308,7 +308,7 @@ export function httpStatisticsGateway(
     async recalculateOverallShadow(leagueId: string) {
       return requestJson<any>(
         `/api/statistics/leagues/${encodeURIComponent(leagueId)}/overall/shadow/recalculate`,
-        { method: "POST", headers: authHeaders(true) },
+        { method: "POST", headers: authHeaders() },
       );
     },
 
@@ -326,7 +326,7 @@ export function httpStatisticsGateway(
     async recalculateAndPublishFluidOverall(leagueId: string) {
       return requestJson<any>(
         `/api/statistics/leagues/${encodeURIComponent(leagueId)}/overall/fluid/recalculate-and-publish`,
-        { method: "POST", headers: authHeaders(true) },
+        { method: "POST", headers: authHeaders() },
       );
     },
 
