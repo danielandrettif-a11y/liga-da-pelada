@@ -233,7 +233,7 @@ describe("httpStatisticsGateway", () => {
     await expect(gateway.calculateRoundStats(leagueId, "round-1")).resolves.toEqual({ success: true });
     expect(fetchMock).toHaveBeenCalledWith(
       `${baseUrl}/api/statistics/leagues/${leagueId}/rounds/round-1/recalculate`,
-      expect.objectContaining({ method: "POST" }),
+      expect.objectContaining({ method: "POST", headers: { authorization: `Bearer ${accessToken}` } }),
     );
   });
 
