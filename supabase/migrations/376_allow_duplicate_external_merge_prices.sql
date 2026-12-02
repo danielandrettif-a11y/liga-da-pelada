@@ -24,6 +24,8 @@ $old$;
                  ))
 $new$;
 BEGIN
+  old_guard := replace(old_guard, chr(13), '');
+  new_guard := replace(new_guard, chr(13), '');
   SELECT pg_get_functiondef('public.merge_selectable_player_profiles(uuid,uuid)'::regprocedure)
   INTO definition;
   IF position(old_guard IN definition) = 0 THEN
