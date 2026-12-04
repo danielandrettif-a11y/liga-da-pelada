@@ -36,6 +36,7 @@ import {
   repairMyPlayerAccount,
   setCallupVisibility,
   createCallupPrelist,
+  editCallupQueue,
   type CallupWithEntries,
 } from "@/lib/actions/callups";
 import type { Player, PlayerProfile, Stadium } from "@/lib/types";
@@ -52,7 +53,7 @@ import Image from "next/image";
 import { cosmeticBackgroundPosition, cosmeticHighResolutionImage } from "@/lib/fantasy/cosmetics";
 import { useUrlState } from "@/lib/useUrlState";
 import { hasCallupClosingMatch, hasDrawnCallupTeams } from "@/lib/callup-lifecycle";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { buildCallupInviteMessage, buildCallupInviteUrl, shareCallupInvite } from "@/lib/callup-invite";
 import { MAX_CALLUP_GUEST_LIST_SIZE, normalizeCallupGuestName } from "@/modules/callups/domain/callup-guest-list";
 import { RoundSetupSteps } from "./RoundSetupSteps";
@@ -107,6 +108,8 @@ export function CallupBoard({
   const router = useRouter();
   const refreshRoute = router.refresh;
   const [activeTab, setActiveTab] = useUrlState({ key: "list", initialValue: initialListTab, defaultValue: "confirmed", allowedValues: CALLUP_LIST_TABS });
+  const [swapWaitingId, setSwapWaitingId] = useState("");
+  const [swapConfirmedId, setSwapConfirmedId] = useState("");
 
   const {
     entries, loading, setLoading, error, setError, showCartolaPopup, setShowCartolaPopup,
@@ -165,6 +168,8 @@ export function CallupBoard({
   const canTakeConfirmedSpot = (!isQueueOnlyAfterDraw && confirmed.length < capacity) || canJoinDrawnTeam;
   const canJoinCallup = callup.status === "open" || callup.status === "converted";
   const hasStartedMatch = hasCallupClosingMatch(callup.round?.matches);
+  const canManageQueue = isAdmin && !hasStartedMatch && (callup.status === "open" || callup.status === "converted");
+  const canSwapQueue = canManageQueue && callup.status === "open" && !hasDrawnTeams;
   const canLeaveBeforeFirstMatch = (callup.status === "open" || callup.status === "converted") && !hasStartedMatch;
 
   async function continueToDraw() {
@@ -959,6 +964,39 @@ export function CallupBoard({
         ) : (
           /* Aba da Fila de Espera */
           <div className="space-y-2">
+            {canSwapQueue && confirmed.length > 0 && waitlist.length > 0 && (
+              <div className="grid gap-2 rounded-2xl border border-border bg-surface p-3 sm:grid-cols-3 sm:items-end">
+                <label className="grid gap-1 text-xs font-semibold">
+                  Quem sobe da fila
+                  <select className="min-w-0 rounded-lg border border-border bg-background p-2" value={swapWaitingId} onChange={(event) => setSwapWaitingId(event.target.value)} disabled={!!loading}>
+                    <option value="">Selecione</option>
+                    {waitlist.map((entry) => <option key={entry.id} value={entry.id}>{entry.player.name}</option>)}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-xs font-semibold">
+                  Quem vai para a fila
+                  <select className="min-w-0 rounded-lg border border-border bg-background p-2" value={swapConfirmedId} onChange={(event) => setSwapConfirmedId(event.target.value)} disabled={!!loading}>
+                    <option value="">Selecione</option>
+                    {confirmed.map((entry) => <option key={entry.id} value={entry.id}>{entry.player.name}</option>)}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="rounded-lg bg-accent px-3 py-2 text-xs font-black text-background disabled:opacity-50"
+                  disabled={!!loading || !waitlist.some((entry) => entry.id === swapWaitingId) || !confirmed.some((entry) => entry.id === swapConfirmedId)}
+                  onClick={() => void run("swap-queue", async () => {
+                    const result = await editCallupQueue(callup.id, swapWaitingId, swapConfirmedId, "swap");
+                    if (result.success) {
+                      setSwapWaitingId("");
+                      setSwapConfirmedId("");
+                    }
+                    return result;
+                  })}
+                >
+                  {loading === "swap-queue" ? "Trocando…" : "Trocar jogadores"}
+                </button>
+              </div>
+            )}
             {waitlist.length > 0 ? (
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {waitlist.map((entry, index) => {
@@ -1030,6 +1068,27 @@ export function CallupBoard({
                         </div>
                       </div>
 
+                      {canManageQueue && waitlist.length > 1 && (
+                        <div className="relative z-10 flex shrink-0 gap-1 pr-5">
+                          {(["up", "down"] as const).map((direction) => {
+                            const neighbor = waitlist[index + (direction === "up" ? -1 : 1)];
+                            const label = `${direction === "up" ? "Subir" : "Descer"} ${entry.player.name} na fila`;
+                            return (
+                              <button
+                                key={direction}
+                                type="button"
+                                aria-label={label}
+                                title={label}
+                                disabled={!!loading || !neighbor}
+                                onClick={() => neighbor && void run(`queue-${direction}-${entry.id}`, () => editCallupQueue(callup.id, entry.id, neighbor.id, direction))}
+                                className="rounded-lg border border-border bg-surface px-2 py-1 text-sm font-bold disabled:opacity-40"
+                              >
+                                {direction === "up" ? "↑" : "↓"}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                       {canRemove && (
                         <button
                           onClick={() => run(`remove-${entry.id}`, () => removeCallupEntry(callup.id, entry.player_id))}
