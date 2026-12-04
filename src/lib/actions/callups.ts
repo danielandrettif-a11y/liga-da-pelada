@@ -92,6 +92,22 @@ function refreshCallups(roundId?: string | null) {
   });
 }
 
+export async function editCallupQueue(callupId: string, entryId: string, otherId: string, operation: "swap" | "up" | "down") {
+  const account = await getCurrentAccount();
+  const league = await getSelectedLeague();
+  if (!account.user || league?.role !== "admin") {
+    return { success: false, error: "Apenas administradores da pelada podem organizar a convocação." };
+  }
+
+  const { data: roundId, error } = await account.client.rpc("admin_edit_callup_queue", {
+    p_league_id: league.id, p_callup_id: callupId, p_entry_id: entryId,
+    p_other_id: otherId, p_operation: operation,
+  });
+  if (error) return { success: false, error: error.message };
+  refreshCallups(roundId);
+  return { success: true };
+}
+
 async function selectedCallupApi() {
   if (process.env.CALLUPS_API_ENABLED !== "true") return null;
   const leagueId = (await cookies()).get(ACTIVE_LEAGUE_COOKIE)?.value;

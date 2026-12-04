@@ -716,6 +716,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      admin_edit_callup_queue: {
+        Args: { p_league_id: string; p_callup_id: string; p_entry_id: string; p_other_id: string; p_operation: 'swap' | 'up' | 'down' };
+        Returns: string | null;
+      };
       manage_account_admin_role: {
         Args: { p_target_user_id: string; p_make_admin: boolean };
         Returns: "admin" | "player";
