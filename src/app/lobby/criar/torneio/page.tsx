@@ -17,10 +17,16 @@ export default async function TournamentModeCreation({ searchParams }: {
       <label className="block text-sm font-bold">Nome do torneio
         <input name="name" required minLength={3} maxLength={80} className="mt-2 block w-full rounded-xl border border-border bg-background p-3" />
       </label>
-      <label className="block text-sm font-bold">Jogadores <span className="font-normal text-muted">(opcional)</span>
-        <textarea name="players" rows={7} maxLength={5000} placeholder="Um nome por linha" className="mt-2 block w-full rounded-xl border border-border bg-background p-3" />
+      <label className="block text-sm font-bold">Dia do torneio
+        <input name="date" type="date" required className="mt-2 block min-w-0 w-full rounded-xl border border-border bg-background p-3 text-base [color-scheme:dark]" />
       </label>
-      {error && <p role="alert" className="text-sm text-warning">{error === "duplicate" ? "Já existe uma pelada ou torneio com esse nome. Escolha outro." : error === "profile" ? "Complete seu perfil de jogador antes de criar o torneio." : error === "invalid" ? "Confira o nome e a lista de até 40 jogadores." : "Não foi possível criar o torneio. Tente novamente."}</p>}
+      <label className="block text-sm font-bold">Local
+        <input name="location" required minLength={2} maxLength={240} placeholder="Nome do campo ou endereço" className="mt-2 block w-full rounded-xl border border-border bg-background p-3 text-base" />
+      </label>
+      <label className="block text-sm font-bold">Link do mapa <span className="font-normal text-muted">(opcional)</span>
+        <input name="map_url" type="url" placeholder="https://maps.google.com/..." className="mt-2 block w-full rounded-xl border border-border bg-background p-3 text-base" />
+      </label>
+      {error && <p role="alert" className="text-sm text-warning">{error === "duplicate" ? "Já existe uma pelada ou torneio com esse nome. Escolha outro." : error === "profile" ? "Complete seu perfil de jogador antes de criar o torneio." : error === "invalid" ? "Confira o nome, a data e o local do torneio." : "Não foi possível criar o torneio. Tente novamente."}</p>}
       <button type="submit" className="w-full rounded-xl bg-accent p-3 text-sm font-black text-background">Criar torneio</button>
     </form>
   </main>;

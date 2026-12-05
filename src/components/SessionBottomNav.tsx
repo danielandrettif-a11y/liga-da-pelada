@@ -34,6 +34,7 @@ export async function SessionBottomNav() {
     <BottomNav
       isAuthenticated={Boolean(account.user)}
       featureTier={league?.featureTier || "basic"}
+      tournamentMode={Boolean(league.isTournamentMode)}
       hasOpenCallup={hasOpenCallup}
       hasPendingPayment={hasPendingPayment}
       canAccessCollective={canUseCollective(account.isAdmin, linkedPlayer.data?.member_category)}

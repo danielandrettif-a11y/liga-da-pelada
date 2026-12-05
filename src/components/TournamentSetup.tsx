@@ -12,16 +12,17 @@ type Callup = { id: string; date: string; ids: string[]; teamCount: number; team
 
 const fieldClass = "mt-2 min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-base text-foreground focus-visible:border-accent focus-visible:outline-none";
 
-export function TournamentSetup({ players, ratings, callups, initialCallup }: {
+export function TournamentSetup({ players, ratings, callups, initialCallup, initialDate }: {
   players: { id: string; name: string }[];
   ratings: Record<string, number>;
   callups: Callup[];
   initialCallup: string;
+  initialDate?: string | null;
 }) {
   const router = useRouter();
   const initial = callups.find((item) => item.id === initialCallup);
   const [callupId, setCallupId] = useState(initial?.id || "");
-  const [date, setDate] = useState(initial?.date || new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }));
+  const [date, setDate] = useState(initial?.date || initialDate || new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }));
   const [teamCount, setTeamCount] = useState(initial?.teamCount || 3);
   const [teamSize, setTeamSize] = useState(initial?.teamSize || 5);
   const [selected, setSelected] = useState<string[]>([]);
@@ -125,7 +126,7 @@ export function TournamentSetup({ players, ratings, callups, initialCallup }: {
         </div>
         <label className="block min-w-0 text-sm font-bold text-muted">
           Data
-          <input type="date" required disabled={Boolean(source)} value={date} onChange={(event) => setDate(event.target.value)}
+          <input type="date" required disabled={Boolean(source || initialDate)} value={date} onChange={(event) => setDate(event.target.value)}
             className={`${fieldClass} block [color-scheme:dark] disabled:opacity-75`} />
         </label>
         <div className="grid grid-cols-2 gap-3">

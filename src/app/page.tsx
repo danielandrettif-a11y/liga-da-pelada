@@ -27,6 +27,7 @@ import { SeasonPassBanner } from "@/components/fantasy/SeasonPassBanner";
 import { getPreviousMonthAwardWinners } from "@/lib/actions/players";
 import { LeagueInviteCard } from "@/components/LeagueInviteCard";
 import { getSelectedLeague } from "@/lib/league-context";
+import { TournamentHome } from "@/components/TournamentHome";
 import { HomeRankingPreview, HomeRankingPreviewFallback } from "@/components/HomeRankingPreview";
 
 export const dynamic = "force-dynamic";
@@ -135,7 +136,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     getSelectedLeague(),
   ]);
   if (account.user && (!account.memberships.length || !selectedLeague)) redirect("/lobby");
-  if (selectedLeague?.isTournamentMode) redirect("/mais/torneios");
+  if (selectedLeague?.isTournamentMode) return <TournamentHome />;
   if (!data) {
     return (
       <div className="space-y-6">

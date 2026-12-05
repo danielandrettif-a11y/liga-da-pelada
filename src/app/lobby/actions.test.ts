@@ -55,10 +55,14 @@ describe("criação de pelada", () => {
     const data = new FormData();
     data.set("name", "Copa do Bairro");
     data.set("players", "1. Ana\n2. Bruno\nAna");
+    data.set("date", "2026-12-05");
+    data.set("location", "Arena do bairro");
+    data.set("map_url", "https://maps.example/arena");
 
-    await expect(createTournamentWorkspace(data)).rejects.toThrow("redirect:/mais/torneios");
+    await expect(createTournamentWorkspace(data)).rejects.toThrow("redirect:/");
     expect(mocks.rpc).toHaveBeenCalledWith("create_tournament_workspace", {
       p_name: "Copa do Bairro", p_guests: ["Ana", "Bruno"],
+      p_date: "2026-12-05", p_location: "Arena do bairro", p_map_url: "https://maps.example/arena",
     });
     expect(mocks.cookieSet).toHaveBeenCalledWith("active_league_id", "tournament-workspace", expect.any(Object));
   });

@@ -17,6 +17,9 @@ export default async function TournamentList({ searchParams }: { searchParams: P
   if (history.error) throw new Error(history.error.message);
   const existing = (history.data || []).flatMap(({ rounds }) => Array.isArray(rounds) ? rounds : [rounds])[0];
   if (existing) redirect(`/rodadas/${existing.id}`);
+  if (query.etapa !== "sorteio" && !query.callup) redirect("/convocacao");
+  const { data: details, error: detailsError } = await account.client.from("leagues").select("tournament_date").eq("id", league.id).single();
+  if (detailsError) throw new Error(detailsError.message);
   const setup = account.isAdmin ? await Promise.all([getPlayers(), getTournamentRatings(), getActiveCallups()]) : null;
   return <main className="mx-auto max-w-4xl space-y-4 pb-3">
     <Link href="/lobby" className="inline-flex min-h-10 items-center gap-2 text-sm font-bold text-accent">
@@ -41,7 +44,7 @@ export default async function TournamentList({ searchParams }: { searchParams: P
       <Link href="/mais/torneios?etapa=sorteio" className="block rounded-xl bg-accent p-4 text-center text-sm font-black text-background">Continuar para o sorteio</Link>
     </>}
     {setup && (query.etapa === "sorteio" || query.callup) && <TournamentSetup players={setup[0].filter((player) => player.is_selectable && ["player", "guest"].includes(player.member_category))}
-        ratings={setup[1]} initialCallup={query.callup || ""} callups={setup[2].filter((callup) => callup.round_type === "friendly").map((callup) => ({
+        ratings={setup[1]} initialDate={details?.tournament_date} initialCallup={query.callup || ""} callups={setup[2].filter((callup) => callup.round_type === "friendly").map((callup) => ({
           id: callup.id, date: callup.date, teamCount: callup.teams_per_round || 3, teamSize: callup.players_per_team || 5,
           ids: callup.entries.filter((entry) => entry.status === "confirmed").map((entry) => entry.player_id),
         }))} />}
