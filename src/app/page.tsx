@@ -128,7 +128,7 @@ async function HomeProfileReminder() {
   return avatarUrl === null || inherited.includes(avatarUrl) ? <IncompleteProfileBanner /> : null;
 }
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ inviteError?: string; home_trace?: string }> }) {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ inviteError?: string; home_trace?: string; tournamentCoverError?: string }> }) {
   const query = await searchParams;
   const [data, account, selectedLeague] = await Promise.all([
     getHomeAgenda(homeTraceId(query.home_trace)).catch(() => null),
@@ -136,7 +136,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     getSelectedLeague(),
   ]);
   if (account.user && (!account.memberships.length || !selectedLeague)) redirect("/lobby");
-  if (selectedLeague?.isTournamentMode) return <TournamentHome />;
+  if (selectedLeague?.isTournamentMode) return <TournamentHome coverError={query.tournamentCoverError === "1"} />;
   if (!data) {
     return (
       <div className="space-y-6">

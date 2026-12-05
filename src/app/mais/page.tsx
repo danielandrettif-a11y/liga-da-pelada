@@ -1,3 +1,4 @@
+import { changeTournamentCover } from "@/lib/actions/tournament-cover";
 import Link from "next/link";
 import { FinishSeasonCard } from "@/components/FinishSeasonCard";
 import { getCurrentAccount, getCurrentAccountIdentity } from "@/lib/auth";
@@ -124,7 +125,7 @@ const ADMIN_SECTIONS = [
 ];
 
 type MaisPageProps = {
-  searchParams: Promise<{ aba?: string | string[]; upgrade_required?: string; upgraded?: string }>;
+  searchParams: Promise<{ aba?: string | string[]; upgrade_required?: string; upgraded?: string; cover?: string }>;
 };
 
 export default async function MaisPage({ searchParams }: MaisPageProps) {
@@ -148,6 +149,13 @@ export default async function MaisPage({ searchParams }: MaisPageProps) {
 
   if (selectedLeague?.isTournamentMode && account.isAdmin) return <main className="space-y-5">
     <div><p className="text-xs font-bold uppercase tracking-wider text-accent">{selectedLeague.name}</p><h1 className="mt-1 text-xl font-black">Configurações do torneio</h1></div>
+    <form id="capa-torneio" action={changeTournamentCover} className="glass-card min-w-0 space-y-3 overflow-hidden p-4">
+      <h2 className="text-sm font-black">Foto de capa do torneio</h2>
+      <p className="text-xs text-muted">JPG, PNG ou WebP, até 8 MB.</p>
+      <input aria-label="Foto de capa do torneio" name="cover" type="file" required accept="image/jpeg,image/png,image/webp" className="block box-border w-full min-w-0 max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-accent file:px-3 file:py-2 file:font-bold file:text-background" />
+      <button className="rounded-lg border border-accent px-4 py-2 text-sm font-bold text-accent">Salvar foto</button>
+      {params.cover && <p role="status" className="text-sm">{params.cover === "ok" ? "Foto atualizada." : "Não foi possível enviar a foto. Confira o formato e o tamanho e tente novamente."}</p>}
+    </form>
     <TournamentRulesForm duration={leagueConfig?.match_duration || 7} goals={leagueConfig?.goals_to_finish ?? 2} />
     <Link href="/mais/torneios" className="glass-card flex min-h-14 items-center justify-between p-4 text-sm font-bold">Abrir torneio <ChevronRight className="h-4 w-4 text-accent" /></Link>
     <Link href="/admin/jogadores" className="glass-card flex min-h-14 items-center justify-between p-4 text-sm font-bold">Gerenciar jogadores <ChevronRight className="h-4 w-4 text-accent" /></Link>

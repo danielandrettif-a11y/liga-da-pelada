@@ -36,10 +36,12 @@ export async function createTournament(input: {
       input.playerIds.length > input.teamCount * input.teamSize) {
     return { error: "Ajuste a quantidade de presentes, times e jogadores por time." };
   }
+  const { data: details, error: detailsError } = await account.client.from("leagues").select("tournament_start_time").eq("id", league.id).single();
+  if (detailsError) return { error: "Não foi possível consultar o horário do torneio." };
   const draw = await drawTournamentPlayers(input.playerIds, input.teamCount);
   if (!draw.success) return { error: draw.error };
   const { data, error } = await account.client.rpc("create_tournament_round", {
-    p_league: league.id, p_date: input.date, p_start: "08:00",
+    p_league: league.id, p_date: input.date, p_start: details?.tournament_start_time || "08:00",
     p_team_size: input.teamSize, p_teams: draw.teams, p_callup: input.callupId, p_request: input.requestId,
   });
   if (error) return { error: error.message };

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentAccount } from "@/lib/auth";
+import { saveTournamentCover, validTournamentCover } from "@/lib/tournament-cover";
 import { homeTraceId } from "@/lib/home-performance";
 import { measureMatchStep } from "@/lib/match-performance";
 import { ACTIVE_LEAGUE_COOKIE } from "@/lib/league-context";
@@ -251,13 +252,16 @@ export async function createTournamentWorkspace(formData: FormData) {
   if (!user) redirect(`/login?next=${route}`);
   const name = String(formData.get("name") || "").trim().replace(/\s+/g, " ");
   const date = String(formData.get("date") || "");
+  const startTime = String(formData.get("start_time") || "");
+  const cover = formData.get("cover");
+  if (cover instanceof File && cover.size && !validTournamentCover(cover)) redirect(`${route}?error=image`);
   const location = String(formData.get("location") || "").trim();
   const mapUrl = String(formData.get("map_url") || "").trim();
   const playerList = String(formData.get("players") || "");
-  if (name.length < 3 || name.length > 80 || playerList.length > 5000 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || location.length < 2 || location.length > 240 || (mapUrl && !/^https?:\/\//i.test(mapUrl))) redirect(`${route}?error=invalid`);
+  if (name.length < 3 || name.length > 80 || playerList.length > 5000 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime) || location.length < 2 || location.length > 240 || (mapUrl && !/^https?:\/\//i.test(mapUrl))) redirect(`${route}?error=invalid`);
   const names = parseWhatsAppGuestList(playerList).map((player) => player.name);
   if (names.length > MAX_CALLUP_GUEST_LIST_SIZE) redirect(`${route}?error=invalid`);
-  const { data: id, error } = await client.rpc("create_tournament_workspace", { p_name: name, p_guests: names, p_date: date, p_location: location, p_map_url: mapUrl });
+  const { data: id, error } = await client.rpc("create_tournament_workspace", { p_name: name, p_guests: names, p_date: date, p_location: location, p_map_url: mapUrl, p_start_time: startTime });
   if (!id || error) {
     const reason = error?.code === "23505" ? "duplicate" : error?.message.includes("perfil de jogador") ? "profile" : "create";
     redirect(`${route}?error=${reason}`);
@@ -265,8 +269,9 @@ export async function createTournamentWorkspace(formData: FormData) {
   (await cookies()).set(ACTIVE_LEAGUE_COOKIE, String(id), {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365,
   });
+  const coverSaved = !(cover instanceof File && cover.size) || await saveTournamentCover(client, String(id), cover);
   revalidatePath("/", "layout");
-  redirect("/");
+  redirect(coverSaved ? "/" : "/?tournamentCoverError=1");
 }
 
 export async function createQuickLeague(formData: FormData) {

@@ -4,24 +4,25 @@ import { CalendarDays, ChevronRight, Flag, MapPin, Trophy, Users } from "@/compo
 import { getCurrentAccount } from "@/lib/auth";
 import { getSelectedLeague } from "@/lib/league-context";
 
-export async function TournamentHome() {
+export async function TournamentHome({ coverError = false }: { coverError?: boolean }) {
   const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
   if (!league) return null;
   const [{ data: info, error }, { count }] = await Promise.all([
-    account.client.from("leagues").select("tournament_date,stadium_name,stadium_map_url,cover_url").eq("id", league.id).single(),
+    account.client.from("leagues").select("tournament_date,tournament_start_time,stadium_name,stadium_map_url,cover_url").eq("id", league.id).single(),
     account.client.from("league_members").select("player_id", { count: "exact", head: true }).eq("league_id", league.id).eq("is_active", true),
   ]);
   if (error) throw new Error(error.message);
   const { data: event } = await account.client.from("tournaments").select("round_id, rounds!inner(league_id)").eq("rounds.league_id", league.id).maybeSingle();
   const date = info?.tournament_date ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "full" }).format(new Date(`${info.tournament_date}T12:00:00`)) : null;
   return <main className="space-y-5">
+    {coverError && <p role="alert" className="rounded-xl border border-warning/40 p-3 text-sm text-warning">O torneio foi criado, mas não foi possível enviar a foto. <Link href="/mais#capa-torneio" className="font-bold underline">Tente novamente nas configurações</Link>.</p>}
     <section className="relative isolate overflow-hidden rounded-3xl border border-accent/25 bg-surface">
       <div className="relative h-44"><Image src={info?.cover_url || "/images/cosmetics/covers/campo-domingo-profile-square-v1.webp"} fill sizes="(max-width: 640px) 100vw, 512px" alt="" className="object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#06140b] via-[#06140b]/50 to-black/20" />
         <div className="absolute inset-x-4 bottom-3"><p className="text-[10px] font-black uppercase tracking-[.18em] text-accent">Modo torneio</p><h1 className="mt-1 break-words font-athletic text-3xl font-black uppercase text-white">{league.name}</h1></div>
       </div>
       <div className="space-y-2 p-4 text-sm">
-        {date && <p className="flex items-center gap-2 text-foreground"><CalendarDays className="h-4 w-4 shrink-0 text-accent" /><span className="capitalize">{date}</span></p>}
+        {date && <p className="flex items-center gap-2 text-foreground"><CalendarDays className="h-4 w-4 shrink-0 text-accent" /><span className="capitalize">{date}{info?.tournament_start_time && ` · ${info.tournament_start_time.slice(0, 5)}`}</span></p>}
         {info?.stadium_name && <p className="flex items-center gap-2 text-foreground"><MapPin className="h-4 w-4 shrink-0 text-accent" />{info.stadium_name}</p>}
         {info?.stadium_map_url && <a href={info.stadium_map_url} target="_blank" rel="noreferrer" className="ml-6 inline-block text-xs font-bold text-accent">Abrir no mapa ↗</a>}
       </div>
