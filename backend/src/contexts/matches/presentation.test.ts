@@ -243,13 +243,13 @@ describe("matches presentation routes", () => {
         method: "PATCH",
         url: `/api/matches/leagues/${leagueId}/events/${eventId}/correct-goal-event`,
         headers,
-        payload: { playerId: playerAId, assistPlayerId: playerBId, confirmation: "CONFIRMAR" },
+        payload: { playerId: playerAId, assistPlayerId: playerBId, confirmation: "EDITAR" },
       }),
       app.inject({
         method: "POST",
         url: `/api/matches/leagues/${leagueId}/${matchId}/events/add-goal`,
         headers,
-        payload: { teamId: teamAId, playerId: playerAId, assistPlayerId: null, confirmation: "CONFIRMAR" },
+        payload: { teamId: teamAId, playerId: playerAId, assistPlayerId: null, confirmation: "EDITAR" },
       }),
       app.inject({
         method: "PATCH",
@@ -279,7 +279,9 @@ describe("matches presentation routes", () => {
 
     expect(responses.map((response) => response.statusCode)).toEqual([200, 200, 201, 200, 200, 200, 200]);
     expect(repository.getFinishedMatchAudit).toHaveBeenCalledWith(matchId, leagueId, expect.anything());
-    expect(repository.correctFinishedGoalEvent).toHaveBeenCalled();
+    expect(repository.correctFinishedGoalEvent).toHaveBeenCalledWith(
+      eventId, playerAId, playerBId, "EDITAR", leagueId, expect.anything(),
+    );
     expect(repository.addFinishedGoalEvent).toHaveBeenCalled();
     expect(repository.changeMatchGoalkeeper).toHaveBeenCalled();
     expect(repository.correctFinishedGoalkeeper).toHaveBeenCalled();
