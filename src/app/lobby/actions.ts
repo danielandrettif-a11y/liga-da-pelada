@@ -128,7 +128,7 @@ export async function reviewAccess(formData: FormData) {
   const requestId = String(formData.get("request_id") || "");
   const approve = formData.get("decision") === "approve";
   const requestedReturnTo = String(formData.get("return_to") || "/lobby");
-  const returnTo = ["/", "/convocacao", "/lobby", "/mais"].includes(requestedReturnTo)
+  const returnTo = ["/", "/convocacao", "/lobby", "/mais", "/mais/torneios"].includes(requestedReturnTo)
     ? requestedReturnTo
     : "/lobby";
   const { client, user } = await getCurrentAccount();
@@ -149,6 +149,7 @@ export async function reviewAccess(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/convocacao");
   revalidatePath("/mais");
+  revalidatePath("/mais/torneios");
 }
 
 export async function addExistingAccount(formData: FormData) {

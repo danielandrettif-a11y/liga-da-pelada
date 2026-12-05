@@ -150,7 +150,7 @@ export function TournamentSetup({ players, ratings, callups, initialCallup }: {
               {callups.map((item) => <option key={item.id} value={item.id}>{item.date.split("-").reverse().join("/")} · {item.ids.length} confirmados</option>)}
             </select>
           </label>
-        ) : <Link href="/mais?aba=admin" className="inline-flex min-h-9 items-center gap-2 text-sm font-bold text-accent">Abrir convocação <span aria-hidden="true">→</span></Link>}
+        ) : null}
       </fieldset>
 
       <fieldset disabled={pending} className="min-w-0 rounded-2xl border border-border bg-surface">

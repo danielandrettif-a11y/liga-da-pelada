@@ -10,7 +10,7 @@ export async function LeagueInviteCard({
   error = false,
 }: {
   variant?: "compact" | "hero";
-  returnTo?: "/" | "/convocacao" | "/mais";
+  returnTo?: "/" | "/convocacao" | "/mais" | "/mais/torneios";
   error?: boolean;
 }) {
   const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
