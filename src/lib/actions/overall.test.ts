@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { StatisticsApiError } from "@/modules/statistics/infrastructure/http-statistics-gateway";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({
@@ -116,6 +117,48 @@ describe("Server Actions: overall", () => {
     const result = await refreshFluidOverallSafely("rodada-finalizada");
     expect(result).toEqual({ success: true });
     expect(mockGateway.refreshFluidOverallSafely).toHaveBeenCalledWith("league-1", "rodada-finalizada");
+  });
+
+  it("uses the database implementation when the Overall refresh route is missing", async () => {
+    const mockGateway = {
+      refreshFluidOverallSafely: vi.fn().mockRejectedValue(new StatisticsApiError("Route not found", 404)),
+    };
+    const single = vi.fn().mockResolvedValue({ data: null, error: { message: "Missing formula" } });
+    const from = vi.fn().mockReturnValue({
+      select: vi.fn().mockReturnValue({ eq: vi.fn().mockReturnValue({ single }) }),
+    });
+    getStatisticsApiSessionMock.mockResolvedValue({ gateway: mockGateway });
+    getSelectedLeagueMock.mockResolvedValue({ id: "league-1", role: "admin" });
+    getAdminClientMock.mockResolvedValue({ from });
+    getCurrentAccountMock.mockResolvedValue({ user: { id: "admin-1" } });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(refreshFluidOverallSafely("fechamento")).resolves.toEqual({
+        success: false,
+        error: "A fórmula v20 não foi encontrada. Confirme a migration 242.",
+      });
+      expect(from).toHaveBeenCalledWith("overall_formula_versions");
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("reports a refresh failure without retrying a possibly committed API request", async () => {
+    const mockGateway = {
+      refreshFluidOverallSafely: vi.fn().mockRejectedValue(new StatisticsApiError("Unavailable", 503)),
+    };
+    getStatisticsApiSessionMock.mockResolvedValue({ gateway: mockGateway });
+    getSelectedLeagueMock.mockResolvedValue({ id: "league-1", role: "admin" });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(refreshFluidOverallSafely("fechamento")).resolves.toEqual({
+        success: false,
+        error: "Não foi possível atualizar o OVR.",
+      });
+      expect(getAdminClientMock).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("returns null for getOverallShadowAdminData when session disabled and user is not admin", async () => {
