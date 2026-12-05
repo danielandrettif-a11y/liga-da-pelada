@@ -68,8 +68,10 @@ export function TournamentDashboard({ round, tournament, canManage }: {
 
     <section className="space-y-3">
       <div className="flex items-center justify-between px-1"><h2 className="flex items-center gap-2 text-sm font-black uppercase"><Users className="h-4 w-4 text-accent" /> Times formados</h2><span className="text-xs font-bold text-muted">{round.teams.length} times</span></div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {round.teams.map((team, index) => <TeamMiniPitch key={team.id} team={team} index={index} roundId={round.id} canManageIdentity={canManage && !final?.finished} />)}
+      <div role="region" aria-label="Times formados. Deslize para ver os demais." tabIndex={0} className="-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-2 focus-visible:outline-2 focus-visible:outline-accent">
+        {round.teams.map((team, index) => <div key={team.id} className="w-[46%] min-w-[145px] max-w-[220px] shrink-0 snap-start">
+          <TeamMiniPitch team={team} index={index} roundId={round.id} canManageIdentity={canManage && !final?.finished} />
+        </div>)}
       </div>
     </section>
 
