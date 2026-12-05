@@ -46,8 +46,9 @@ export function validateExtraSeconds(seconds: number): number {
   return seconds;
 }
 
-export function validateGoalCorrectionConfirmation(confirmation: string): void {
-  if (!confirmation || confirmation.trim().toUpperCase() !== "CONFIRMAR") {
-    throw new MatchValidationError("Digite CONFIRMAR para autorizar a correção do gol.");
+export function validateGoalCorrectionConfirmation(confirmation: unknown): void {
+  const keyword = typeof confirmation === "string" ? confirmation.trim().toUpperCase() : "";
+  if (keyword !== "EDITAR" && keyword !== "CONFIRMAR") {
+    throw new MatchValidationError("Digite EDITAR para liberar a correção de gols e assistências.");
   }
 }
