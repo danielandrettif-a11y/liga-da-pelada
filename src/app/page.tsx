@@ -135,6 +135,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     getSelectedLeague(),
   ]);
   if (account.user && (!account.memberships.length || !selectedLeague)) redirect("/lobby");
+  if (selectedLeague?.isTournamentMode) redirect("/mais/torneios");
   if (!data) {
     return (
       <div className="space-y-6">

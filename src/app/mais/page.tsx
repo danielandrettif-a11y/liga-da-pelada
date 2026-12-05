@@ -179,9 +179,9 @@ export default async function MaisPage({ searchParams }: MaisPageProps) {
 
       {activeTab === "geral" ? (
         <>
-          {selectedLeague?.featureTier === "basic" && <LeagueModeCard />}
-          {selectedLeague && selectedLeague.featureTier !== "quick" && <Link href="/mais/torneios" className="glass-card flex items-center gap-3 p-4 text-sm font-black">
-            <Football className="h-5 w-5 text-accent" /> Torneios <ChevronRight className="ml-auto h-4 w-4" />
+          {selectedLeague?.featureTier === "basic" && !selectedLeague.isTournamentMode && <LeagueModeCard />}
+          {selectedLeague?.isTournamentMode && <Link href="/mais/torneios" className="glass-card flex items-center gap-3 p-4 text-sm font-black">
+            <Football className="h-5 w-5 text-accent" /> Abrir torneio <ChevronRight className="ml-auto h-4 w-4" />
           </Link>}
           {selectedLeague?.id === managerSourceLeagueId && <Link href="/bq-manager" className="glass-card flex items-center gap-3 border border-accent/25 p-4 hover:bg-surface-hover">
             <Football className="h-8 w-8 shrink-0 text-accent" />
@@ -288,9 +288,10 @@ export default async function MaisPage({ searchParams }: MaisPageProps) {
             teamsPerRound={leagueConfig?.teams_per_round || 3}
             defaultGoalsToFinish={leagueConfig?.goals_to_finish ?? 2}
             featureTier={selectedLeague?.featureTier}
+            tournamentMode={selectedLeague?.isTournamentMode}
           />
 
-          <LeagueModeCard />
+          {!selectedLeague?.isTournamentMode && <LeagueModeCard />}
 
           {ADMIN_SECTIONS.map((section) => (
             <div key={section.title}>

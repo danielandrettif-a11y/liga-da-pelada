@@ -17,6 +17,7 @@ import { createLeagueForUser } from "@/modules/leagues/application/create-league
 import { supabaseLeagueCreator } from "@/modules/leagues/infrastructure/supabase-league-creator";
 import { asLeagueCreator } from "@/modules/leagues/infrastructure/http-league-gateway";
 import { leagueApiFor } from "@/modules/leagues/infrastructure/league-api-session";
+import { MAX_CALLUP_GUEST_LIST_SIZE, parseWhatsAppGuestList } from "@/modules/callups/domain/callup-guest-list";
 
 async function completePendingEntryFlow(client: Awaited<ReturnType<typeof getCurrentAccount>>["client"]) {
   const cookieStore = await cookies();
@@ -63,7 +64,9 @@ export async function enterLeague(formData: FormData) {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365,
   });
   const destination = await completePendingEntryFlow(client);
-  redirect(destination || (traceId ? `/?home_trace=${traceId}` : "/"));
+  const selected = memberships.find((membership) => membership.league_id === leagueId)?.leagues;
+  const league = Array.isArray(selected) ? selected[0] : selected;
+  redirect(destination || (league?.is_tournament_mode ? "/mais/torneios" : traceId ? `/?home_trace=${traceId}` : "/"));
 }
 
 export async function enterArchivedQuickLeague(formData: FormData) {
@@ -238,6 +241,27 @@ export async function createLeague(formData: FormData) {
   const destination = await completePendingEntryFlow(client);
   revalidatePath("/", "layout");
   redirect(destination || (String(formData.get("tier")) === "quick" ? "/rodadas?create=1" : "/"));
+}
+
+export async function createTournamentWorkspace(formData: FormData) {
+  const route = "/lobby/criar/torneio";
+  const { client, user } = await getCurrentAccount();
+  if (!user) redirect(`/login?next=${route}`);
+  const name = String(formData.get("name") || "").trim().replace(/\s+/g, " ");
+  const playerList = String(formData.get("players") || "");
+  if (name.length < 3 || name.length > 80 || playerList.length > 5000) redirect(`${route}?error=invalid`);
+  const names = parseWhatsAppGuestList(playerList).map((player) => player.name);
+  if (names.length > MAX_CALLUP_GUEST_LIST_SIZE) redirect(`${route}?error=invalid`);
+  const { data: id, error } = await client.rpc("create_tournament_workspace", { p_name: name, p_guests: names });
+  if (!id || error) {
+    const reason = error?.code === "23505" ? "duplicate" : error?.message.includes("perfil de jogador") ? "profile" : "create";
+    redirect(`${route}?error=${reason}`);
+  }
+  (await cookies()).set(ACTIVE_LEAGUE_COOKIE, String(id), {
+    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365,
+  });
+  revalidatePath("/", "layout");
+  redirect("/mais/torneios");
 }
 
 export async function createQuickLeague(formData: FormData) {

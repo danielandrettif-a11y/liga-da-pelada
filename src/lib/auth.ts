@@ -17,7 +17,7 @@ export type AccountProfile = {
 export function readAccountMemberships(client: Awaited<ReturnType<typeof createClient>>, userId: string) {
   return client
     .from("league_members")
-    .select("league_id, role, is_favorite, leagues(id, name, slug, is_active, feature_tier, visibility, logo_url, cover_url, accent_color, archived_at, quick_purge_at)")
+    .select("league_id, role, is_favorite, leagues(id, name, slug, is_active, feature_tier, visibility, logo_url, cover_url, accent_color, archived_at, quick_purge_at, is_tournament_mode)")
     .eq("user_id", userId)
     .eq("is_active", true);
 }

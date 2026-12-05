@@ -289,7 +289,9 @@ export async function openCallup(formData: FormData) {
     return { success: false as const, error: "Escolha até 20 gols ou use a opção sem limite." };
   }
   const league = await getActiveLeague();
-  if (isTournament && league.feature_tier === "quick") return { success: false as const, error: "Selecione uma pelada permanente para criar um torneio." };
+  if (isTournament && !(await getSelectedLeague())?.isTournamentMode) {
+    return { success: false as const, error: "Abra o modo Torneio pelo lobby." };
+  }
   const request = league.feature_tier === "quick"
     ? { ...parsedRequest, roundType: "friendly" as const }
     : parsedRequest;

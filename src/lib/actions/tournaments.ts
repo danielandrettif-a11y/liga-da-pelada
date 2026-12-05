@@ -30,6 +30,7 @@ export async function createTournament(input: {
 }) {
   const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
   if (!account.isAdmin || league?.role !== "admin") return { error: "Acesso restrito ao ADM." };
+  if (!league.isTournamentMode) return { error: "Abra o modo Torneio pelo lobby." };
   if (!Number.isInteger(input.teamSize) || input.teamSize < 5 || input.teamSize > 10 ||
       input.playerIds.length < input.teamCount * (input.teamSize - 1) ||
       input.playerIds.length > input.teamCount * input.teamSize) {

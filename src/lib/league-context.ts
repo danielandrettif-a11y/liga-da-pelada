@@ -12,6 +12,7 @@ export type MyLeague = {
   slug: string;
   role: "admin" | "player";
   isFavorite: boolean;
+  isTournamentMode?: boolean;
   featureTier: "quick" | "basic" | "complete";
   archivedAt: string | null;
   quickPurgeAt: string | null;
@@ -50,6 +51,7 @@ export const getMyLeagues = cache(async (): Promise<MyLeague[]> => {
       slug: league.slug,
       role: membership.role === "admin" ? "admin" as const : "player" as const,
       isFavorite: Boolean(membership.is_favorite),
+      isTournamentMode: Boolean(league.is_tournament_mode),
       featureTier: league.feature_tier === "quick" ? "quick" as const : league.feature_tier === "basic" ? "basic" as const : "complete" as const,
       archivedAt: league.archived_at || null,
       quickPurgeAt: league.quick_purge_at || null,

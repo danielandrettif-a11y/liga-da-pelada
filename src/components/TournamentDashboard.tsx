@@ -39,7 +39,7 @@ export function TournamentDashboard({ round, tournament, canManage }: {
   const matchLink = (a: string, b: string) => `/rodadas/${round.id}/nova-partida?a=${a}&b=${b}`;
 
   return <main className="space-y-5">
-    <Link href="/mais/torneios" className="text-sm font-bold text-accent">← Torneios</Link>
+    <Link href="/lobby" className="text-sm font-bold text-accent">← Lobby</Link>
     <header>
       <h1 className="text-xl font-black">Torneio · {round.date.split("-").reverse().join("/")}</h1>
       {winner && <p className="mt-2 font-black text-accent">Campeão · {winner}</p>}

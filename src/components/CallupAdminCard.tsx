@@ -22,6 +22,7 @@ export function CallupAdminCard({
   defaultGoalsToFinish = 2,
   initialShowCreate = false,
   featureTier = "basic",
+  tournamentMode = false,
 }: {
   callups: CallupWithEntries[];
   stadiums?: Stadium[];
@@ -31,6 +32,7 @@ export function CallupAdminCard({
   defaultGoalsToFinish?: number;
   initialShowCreate?: boolean;
   featureTier?: "quick" | "basic" | "complete";
+  tournamentMode?: boolean;
 }) {
   const router = useRouter();
   const [selectedCallupId, setSelectedCallupId] = useState(callups[0]?.id || "");
@@ -389,12 +391,11 @@ export function CallupAdminCard({
               )}
             </div>
 
-            {isQuickLeague ? <><input type="hidden" name="round_type" value="friendly" /><p className="rounded-xl border border-accent/25 bg-accent/5 p-3 text-[11px] leading-5 text-muted"><strong className="text-accent">Modo descartável:</strong> esta sessão não gera ranking. Partidas, gols, assistências e pagamentos ficam no seu histórico privado.</p></> : <div className="space-y-1">
+            {tournamentMode ? <input type="hidden" name="round_type" value="tournament" /> : isQuickLeague ? <><input type="hidden" name="round_type" value="friendly" /><p className="rounded-xl border border-accent/25 bg-accent/5 p-3 text-[11px] leading-5 text-muted"><strong className="text-accent">Modo descartável:</strong> esta sessão não gera ranking. Partidas, gols, assistências e pagamentos ficam no seu histórico privado.</p></> : <div className="space-y-1">
               <label className="mb-1 block text-[10px] font-bold uppercase text-muted">Tipo de Rodada</label>
               <select name="round_type" className="block w-full rounded-xl border border-border bg-background px-3 py-2.5 text-xs text-foreground">
                 <option value="official">Oficial (Ranked)</option>
                 <option value="friendly">Amistoso</option>
-                <option value="tournament">Torneio</option>
               </select>
             </div>}
 
@@ -486,7 +487,7 @@ export function CallupAdminCard({
               </select>
             </div>
 
-            {isQuickLeague ? <input type="hidden" name="round_type" value="friendly" /> : <div className="space-y-1">
+            {isQuickLeague || tournamentMode ? <input type="hidden" name="round_type" value="friendly" /> : <div className="space-y-1">
               <label className="mb-1 block text-[10px] font-bold uppercase text-muted">Tipo de Rodada</label>
               <select
                 name="round_type"
