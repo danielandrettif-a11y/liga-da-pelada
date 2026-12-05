@@ -5,6 +5,7 @@ import { logout } from "@/app/login/actions";
 import { InstallAppEntry } from "@/components/InstallAppPrompt";
 import { CallupAdminCard } from "@/components/CallupAdminCard";
 import { TournamentRulesForm } from "@/components/TournamentRulesForm";
+import { LeagueInviteCard } from "@/components/LeagueInviteCard";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { getActiveCallups } from "@/lib/actions/callups";
 import { getLeagueConfig } from "@/lib/actions/league";
@@ -149,6 +150,8 @@ export default async function MaisPage({ searchParams }: MaisPageProps) {
     <TournamentRulesForm duration={leagueConfig?.match_duration || 7} goals={leagueConfig?.goals_to_finish ?? 2} />
     <Link href="/mais/torneios" className="glass-card flex min-h-14 items-center justify-between p-4 text-sm font-bold">Abrir torneio <ChevronRight className="h-4 w-4 text-accent" /></Link>
     <Link href="/admin/jogadores" className="glass-card flex min-h-14 items-center justify-between p-4 text-sm font-bold">Gerenciar jogadores <ChevronRight className="h-4 w-4 text-accent" /></Link>
+    <Link href="/mais/torneio-administradores" className="glass-card flex min-h-14 items-center justify-between p-4 text-sm font-bold">Administradores <ChevronRight className="h-4 w-4 text-accent" /></Link>
+    <LeagueInviteCard returnTo="/mais" />
     <CallupAdminCard callups={activeCallups} stadiums={stadiums} lastStadiumId={lastStadiumId}
       playersPerTeam={leagueConfig?.players_per_team || 5} teamsPerRound={leagueConfig?.teams_per_round || 3}
       defaultGoalsToFinish={leagueConfig?.goals_to_finish ?? 2} featureTier={selectedLeague.featureTier} tournamentMode />

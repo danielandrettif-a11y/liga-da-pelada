@@ -10,7 +10,7 @@ export async function LeagueInviteCard({
   error = false,
 }: {
   variant?: "compact" | "hero";
-  returnTo?: "/" | "/convocacao";
+  returnTo?: "/" | "/convocacao" | "/mais";
   error?: boolean;
 }) {
   const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
@@ -42,7 +42,7 @@ export async function LeagueInviteCard({
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-black text-white">{applicantByUserId.get(request.user_id) || "Nova conta"}</p>
-            <p className="text-[10px] text-muted">Quer entrar nesta pelada</p>
+            <p className="text-[10px] text-muted">Quer entrar {league.isTournamentMode ? "neste torneio" : "nesta pelada"}</p>
           </div>
           <form action={reviewAccess}>
             <input type="hidden" name="request_id" value={request.id} />
