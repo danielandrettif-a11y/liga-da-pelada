@@ -3,6 +3,7 @@ import { getLeagueConfig } from "@/lib/actions/league";
 import { notFound } from "next/navigation";
 import { MatchLiveBoard } from "@/components/MatchLiveBoard";
 import { getCurrentAccount } from "@/lib/auth";
+import { readTournament } from "@/lib/actions/tournaments";
 
 export const revalidate = 0;
 
@@ -30,8 +31,9 @@ export default async function PartidaAoVivoPage({
 
   const duration = league?.match_duration || 7;
   const goalsToFinish = Number(match.goals_to_finish ?? league?.goals_to_finish ?? 2);
+  const tournament = await readTournament(match.round_id);
 
   return (
-    <MatchLiveBoard match={match} matchDuration={duration} goalsToFinish={goalsToFinish} canManage={account.isAdmin} auditLog={auditLog} />
+    <MatchLiveBoard match={match} matchDuration={duration} goalsToFinish={goalsToFinish} canManage={account.isAdmin} auditLog={auditLog} isTournament={Boolean(tournament)} />
   );
 }

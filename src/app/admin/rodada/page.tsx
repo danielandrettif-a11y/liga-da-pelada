@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowLeft } from "@/components/icons";
 import { getPlayersWithStats } from "@/lib/actions/players";
 import { RoundCreator } from "@/components/RoundCreator";
@@ -34,6 +35,7 @@ export default async function NovaRodadaPage({ searchParams }: PageProps<"/admin
     ? activeCallups.find((item) => item.id === prelist.callupId) || null
     : null;
   const callup = linkedCallup || requestedCallup;
+  if (callup?.is_tournament && callup.round?.teams?.length === 0) redirect(`/mais/torneios?callup=${callup.id}`);
   const prelistIds = prelist?.round_players?.map((entry: any) => entry.player_id) || [];
   const confirmedIds = callup
     ? callup.entries.filter((entry) => entry.status === "confirmed").map((entry) => entry.player_id)
@@ -69,6 +71,11 @@ export default async function NovaRodadaPage({ searchParams }: PageProps<"/admin
         </div>
       </div>
 
+      {selectedLeague?.featureTier !== "quick" && (!callup || callup.round_type === "friendly") && <Link
+        href={callup ? `/mais/torneios?callup=${callup.id}` : "/mais/torneios"}
+        className="glass-card block p-3 text-sm font-bold text-accent">
+        Montar como torneio
+      </Link>}
       <RoundCreator
         allPlayers={players}
         stadiums={stadiums}

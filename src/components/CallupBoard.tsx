@@ -180,7 +180,7 @@ export function CallupBoard({
   }
 
   async function copyInvite() {
-    const type = callup.round_type === "friendly" ? "Amistoso" : "Pelada Oficial (Ranked)";
+    const type = callup.is_tournament ? "Torneio" : callup.round_type === "friendly" ? "Amistoso" : "Pelada Oficial (Ranked)";
     const dateFormatted = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" })
       .format(new Date(`${callup.date}T12:00:00`));
     const inviteUrl = buildCallupInviteUrl(window.location.origin, callup.invite_token);
@@ -238,7 +238,7 @@ export function CallupBoard({
                 {callup.status === "locked" ? "Lista Fechada" : isQueueOnlyAfterDraw ? "Times Sorteados · Fila Aberta" : "Convocação Aberta"}
               </span>
               <span className="shrink-0 whitespace-nowrap rounded-full border border-white/10 bg-black/40 px-2.5 py-0.5 text-[10px] font-bold text-muted uppercase">
-                {soloMode ? "Sessão privada" : callup.round_type === "friendly" ? "Amistoso" : "Ranked"}
+                {soloMode ? "Sessão privada" : callup.is_tournament ? "Torneio" : callup.round_type === "friendly" ? "Amistoso" : "Ranked"}
               </span>
               {isAdmin && !soloMode && (
                 <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${callup.is_public ? "bg-accent/15 text-accent" : "bg-warning/15 text-warning"}`}>
@@ -807,7 +807,9 @@ export function CallupBoard({
               {confirmed.length}/{drawMinimum}
             </span>
           </div>
-          <button
+          {callup.is_tournament ? <Link href={`/mais/torneios?callup=${callup.id}`} className="mt-3 block rounded-xl bg-accent p-3 text-center text-sm font-black text-background">
+            Marcar presença e montar torneio
+          </Link> : <button
             type="button"
             onClick={continueToDraw}
             disabled={!!loading || !canStartDraw}
@@ -816,7 +818,7 @@ export function CallupBoard({
             {loading === "draw" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}
             {canStartDraw ? "Sortear times agora" : `Sorteio disponível com ${drawMinimum}`}
             {canStartDraw && loading !== "draw" && <ChevronRight className="h-4 w-4" />}
-          </button>
+          </button>}
           <p className="mt-2 text-center text-[10px] font-semibold text-muted">Pode iniciar com até 3 vagas abertas; a convocação só fecha no primeiro jogo.</p>
         </section>
       )}

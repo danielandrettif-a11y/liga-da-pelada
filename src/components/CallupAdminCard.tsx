@@ -394,6 +394,7 @@ export function CallupAdminCard({
               <select name="round_type" className="block w-full rounded-xl border border-border bg-background px-3 py-2.5 text-xs text-foreground">
                 <option value="official">Oficial (Ranked)</option>
                 <option value="friendly">Amistoso</option>
+                <option value="tournament">Torneio</option>
               </select>
             </div>}
 

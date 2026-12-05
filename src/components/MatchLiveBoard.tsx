@@ -345,6 +345,7 @@ type MatchLiveBoardProps = {
   goalsToFinish: number;
   canManage: boolean;
   auditLog?: MatchAdminAuditEntry[];
+  isTournament?: boolean;
 };
 
 type GoalPickerPlayerOptionProps = {
@@ -402,7 +403,7 @@ function GoalPickerPlayerOption({ entry, cosmetics, isGoalkeeper = false, onClic
   );
 }
 
-export function MatchLiveBoard({ match, matchDuration, goalsToFinish, canManage, auditLog = [] }: MatchLiveBoardProps) {
+export function MatchLiveBoard({ match, matchDuration, goalsToFinish, canManage, auditLog = [], isTournament = false }: MatchLiveBoardProps) {
   const router = useRouter();
   const refreshTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const submittingGoalRef = useRef(false);
@@ -940,7 +941,7 @@ export function MatchLiveBoard({ match, matchDuration, goalsToFinish, canManage,
         return;
       }
       succeeded = true;
-      if (res.quickStart) setQuickStart(res.quickStart);
+      if (res.quickStart && !isTournament) setQuickStart(res.quickStart);
       else router.replace(`/rodadas/${res.roundId || match.round_id}`);
     } catch (cause: any) {
       setError(cause?.message || "Não foi possível encerrar a partida. Tente novamente.");

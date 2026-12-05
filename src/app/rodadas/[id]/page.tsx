@@ -22,6 +22,8 @@ import { RoundLiveStats } from "@/components/RoundLiveStats";
 import { getSelectedLeague } from "@/lib/league-context";
 import { RoundMatchLauncher } from "@/components/RoundMatchLauncher";
 import { hasCallupClosingMatch } from "@/lib/callup-lifecycle";
+import { readTournament } from "@/lib/actions/tournaments";
+import { TournamentDashboard } from "@/components/TournamentDashboard";
 
 export const revalidate = 0;
 
@@ -49,7 +51,7 @@ export default async function RodadaDetalhePage({
   const accountPromise = getCurrentAccount();
   const selectedLeaguePromise = getSelectedLeague();
 
-  const [round, account, roundStatistics, selectedLeague] = await Promise.all([
+  const [round, account, roundStatistics, selectedLeague, tournament] = await Promise.all([
     roundPromise,
     accountPromise,
     roundPromise.then((currentRound) => currentRound?.status === "finished"
@@ -59,6 +61,7 @@ export default async function RodadaDetalhePage({
         })
       : null),
     selectedLeaguePromise,
+    readTournament(id),
   ]);
 
   if (!round) {
@@ -68,6 +71,7 @@ export default async function RodadaDetalhePage({
     if (!account.isAdmin) notFound();
     redirect(`/admin/rodada?round=${round.id}&mount=1`);
   }
+  if (tournament) return <TournamentDashboard round={round} tournament={tournament} canManage={account.isAdmin} />;
 
   const participants = (round.round_players || [])
     .map((entry: any) => entry.players)

@@ -1,0 +1,59 @@
+"use server";
+
+import { revalidatePath, revalidateTag } from "next/cache";
+import { getCurrentAccount } from "@/lib/auth";
+import { getSelectedLeague } from "@/lib/league-context";
+import { drawTournamentPlayers } from "./tournament-ratings";
+
+export async function readTournament(roundId: string) {
+  const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
+  if (!league) return null;
+  const { data, error } = await account.client.from("tournaments").select("finalists, draw_order, rounds!inner(league_id, matches(id, tournament_phase))")
+    .eq("round_id", roundId).eq("rounds.league_id", league.id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const round = Array.isArray(data.rounds) ? data.rounds[0] : data.rounds;
+  return {
+    finalists: data.finalists as string[] | null,
+    drawOrder: data.draw_order as string[] | null,
+    phases: Object.fromEntries((round?.matches || []).map((match: { id: string; tournament_phase: string }) => [match.id, match.tournament_phase])),
+  };
+}
+
+export async function createTournament(input: {
+  playerIds: string[];
+  teamCount: number;
+  teamSize: number;
+  date: string;
+  callupId: string | null;
+  requestId: string;
+}) {
+  const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
+  if (!account.isAdmin || league?.role !== "admin") return { error: "Acesso restrito ao ADM." };
+  if (!Number.isInteger(input.teamSize) || input.teamSize < 5 || input.teamSize > 10 ||
+      input.playerIds.length < input.teamCount * (input.teamSize - 1) ||
+      input.playerIds.length > input.teamCount * input.teamSize) {
+    return { error: "Ajuste a quantidade de presentes, times e jogadores por time." };
+  }
+  const draw = await drawTournamentPlayers(input.playerIds, input.teamCount);
+  if (!draw.success) return { error: draw.error };
+  const { data, error } = await account.client.rpc("create_tournament_round", {
+    p_league: league.id, p_date: input.date, p_start: "08:00",
+    p_team_size: input.teamSize, p_teams: draw.teams, p_callup: input.callupId, p_request: input.requestId,
+  });
+  if (error) return { error: error.message };
+  revalidatePath("/mais/torneios");
+  revalidatePath("/rodadas");
+  revalidatePath("/convocacao");
+  revalidateTag("rounds", "max");
+  return { roundId: data as string };
+}
+
+export async function openTournamentFinal(roundId: string) {
+  const [account, tournament] = await Promise.all([getCurrentAccount(), readTournament(roundId)]);
+  if (!account.isAdmin || !tournament) return { error: "Acesso restrito ao ADM." };
+  const { error } = await account.client.rpc("open_tournament_final", { p_round: roundId });
+  if (error) return { error: error.message };
+  revalidatePath(`/rodadas/${roundId}`);
+  return {};
+}

@@ -28,6 +28,7 @@ export default async function AdminJogadoresPage() {
         <Link href="/admin/jogadores/novo" className="flex shrink-0 items-center gap-2 rounded-xl bg-accent px-3 py-2.5 text-xs font-black text-background"><UserPlus className="h-4 w-4" /><span className="hidden min-[390px]:inline">Nova pessoa</span></Link>
       </div>
       <Link href="/admin/importar-lista" className="block rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm font-bold text-accent">Importar lista de nomes (TXT) →</Link>
+      <Link href="/admin/jogadores/avaliacoes-torneio" className="block rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm font-bold text-accent">Avaliar jogadores para torneios →</Link>
       <AdminRosterDirectory players={players} adminPlayerIds={adminPlayerIds} speedRatings={speedRatings} />
     </div>
   );

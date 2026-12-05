@@ -206,6 +206,7 @@ export type Round = {
 };
 
 export type Callup = {
+  is_tournament?: boolean;
   id: string;
   league_id: string;
   date: string;

@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { drawTournamentTeams, tournamentFixtures, tournamentStandings } from "./tournament";
+
+describe("torneio", () => {
+  it("distribui todos os jogadores com diferença máxima de um por elenco", () => {
+    const players = Array.from({ length: 17 }, (_, index) => ({ id: String(index), stars: (index % 5 + 1) as 1 | 2 | 3 | 4 | 5 }));
+    const teams = drawTournamentTeams(players, 3, () => 0.5);
+    expect(teams.map((team) => team.length).sort()).toEqual([5, 6, 6]);
+    expect(new Set(teams.flat().map((player) => player.id)).size).toBe(17);
+  });
+
+  it("rejeita jogador sem avaliação e gera cada confronto uma vez", () => {
+    expect(() => drawTournamentTeams([{ id: "a", stars: 0 as 1 }, { id: "b", stars: 2 }], 2)).toThrow();
+    expect(tournamentFixtures(["a", "b", "c", "d"])).toHaveLength(6);
+  });
+
+  it("conta somente partidas concluídas da classificação", () => {
+    const result = tournamentStandings(["a", "b", "c"], [
+      { teamA: "a", teamB: "b", scoreA: 2, scoreB: 1, phase: "classification", finished: true },
+      { teamA: "a", teamB: "c", scoreA: 0, scoreB: 3, phase: "extra", finished: true },
+      { teamA: "b", teamB: "c", scoreA: 1, scoreB: 0, phase: "classification", finished: false },
+    ]);
+    expect(result.find((team) => team.teamId === "a")).toMatchObject({ games: 1, wins: 1, points: 3, goalsFor: 2 });
+    expect(result.find((team) => team.teamId === "c")).toMatchObject({ games: 0, points: 0 });
+  });
+
+  it("usa a ordem sorteada somente depois dos critérios esportivos", () => {
+    const standings = tournamentStandings(["a", "b", "c"], [
+      { teamA: "a", teamB: "b", scoreA: 2, scoreB: 0, phase: "classification", finished: true },
+      { teamA: "a", teamB: "c", scoreA: 2, scoreB: 0, phase: "classification", finished: true },
+      { teamA: "b", teamB: "c", scoreA: 0, scoreB: 0, phase: "classification", finished: true },
+    ], ["c", "b", "a"]);
+    expect(standings.map(({ teamId }) => teamId)).toEqual(["a", "c", "b"]);
+  });
+});

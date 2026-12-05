@@ -5,7 +5,7 @@ type AccountClient = Awaited<ReturnType<typeof getCurrentAccount>>["client"];
 
 export function supabaseCallupOpeningGateway(
   client: AccountClient,
-  rules?: { refereeEnabled: boolean; goalsToFinish: number | null },
+  rules?: { refereeEnabled: boolean; goalsToFinish: number | null; tournament?: boolean },
 ): CallupOpeningGateway {
   return {
     async existsOnDate(leagueId, date) {
@@ -35,8 +35,9 @@ export function supabaseCallupOpeningGateway(
       return data ? { name: data.name, mapUrl: data.google_maps_url } : null;
     },
     async insert(record) {
-      const hasRules = rules && (rules.refereeEnabled || rules.goalsToFinish !== null);
-      const { data, error } = await client.rpc(hasRules ? "create_league_callup_with_rules" : "create_league_callup", {
+      const hasRules = rules && (rules.tournament || rules.refereeEnabled || rules.goalsToFinish !== null);
+      const routine = rules?.tournament ? "create_tournament_callup" : hasRules ? "create_league_callup_with_rules" : "create_league_callup";
+      const { data, error } = await client.rpc(routine, {
         p_league_id: record.leagueId,
         p_date: record.date,
         p_start_time: record.startTime,

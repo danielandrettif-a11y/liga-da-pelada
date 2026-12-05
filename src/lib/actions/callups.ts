@@ -272,11 +272,12 @@ export async function getAgendaCallups() {
 export async function openCallup(formData: FormData) {
   const client = await getAdminClient();
   if (!client) return { success: false as const, error: "Somente administradores podem abrir convocacoes." };
+  const isTournament = formData.get("round_type") === "tournament";
   const parsedRequest = parseOpenCallupRequest({
     date: String(formData.get("date") || ""),
     startTime: formData.get("start_time") ? String(formData.get("start_time")) : null,
     stadiumId: formData.get("stadium_id") ? String(formData.get("stadium_id")) : null,
-    roundType: formData.get("round_type") ? String(formData.get("round_type")) : null,
+    roundType: isTournament ? "friendly" : formData.get("round_type") ? String(formData.get("round_type")) : null,
     playersPerTeam: formData.get("players_per_team") ? String(formData.get("players_per_team")) : null,
     teamsPerRound: formData.get("teams_per_round") ? String(formData.get("teams_per_round")) : null,
   });
@@ -288,12 +289,13 @@ export async function openCallup(formData: FormData) {
     return { success: false as const, error: "Escolha até 20 gols ou use a opção sem limite." };
   }
   const league = await getActiveLeague();
+  if (isTournament && league.feature_tier === "quick") return { success: false as const, error: "Selecione uma pelada permanente para criar um torneio." };
   const request = league.feature_tier === "quick"
     ? { ...parsedRequest, roundType: "friendly" as const }
     : parsedRequest;
 
   try {
-    const api = await callupApiFor(client);
+    const api = isTournament ? null : await callupApiFor(client);
     if (api) {
       const res = await api.openCallup(league.id, {
         date: request.date,
@@ -328,7 +330,7 @@ export async function openCallup(formData: FormData) {
   const result = await openCallupWithPrelist(
     request,
     league.id,
-    supabaseCallupOpeningGateway(client, { refereeEnabled, goalsToFinish }),
+    supabaseCallupOpeningGateway(client, { refereeEnabled, goalsToFinish, tournament: isTournament }),
     (callupId) => prepareSelectedCallupPrelist(callupId, client),
   );
   if (result.success) refreshCallups();
