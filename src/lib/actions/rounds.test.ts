@@ -214,6 +214,16 @@ describe("rounds actions via API gateway", () => {
     expect(mocks.refreshFluidOverallSafely).toHaveBeenCalledWith(`fechamento da rodada ${roundId}`);
   });
 
+  it("refreshes Transfermarket and navigation after the round closes even if the OVR refresh fails", async () => {
+    const finishRoundMock = vi.fn().mockResolvedValue({ archived: false, shouldRefreshOverall: true });
+    mocks.roundApi.mockResolvedValue({ finishRound: finishRoundMock });
+    mocks.refreshFluidOverallSafely.mockResolvedValue({ success: false, error: "Falha no OVR" });
+
+    await expect(finishRound(roundId, "pix@example.com", 100)).resolves.toEqual({ success: true, archived: false });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/pagamentos");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
   it("routes setRoundPlayerAttendance via API when available", async () => {
     const setRoundPlayerAttendanceMock = vi.fn().mockResolvedValue(undefined);
     mocks.roundApi.mockResolvedValue({ setRoundPlayerAttendance: setRoundPlayerAttendanceMock });

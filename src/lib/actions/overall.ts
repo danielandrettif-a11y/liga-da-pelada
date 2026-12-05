@@ -5,6 +5,7 @@ import { getAdminClient, getCurrentAccount } from "../auth";
 import { calculatePlayerOveralls, parseOverallFormulaConfig, type OverallPlayer, type OverallRole } from "../overall";
 import { buildOverallHistoryInput } from "../overall-history";
 import { getSelectedLeague } from "../league-context";
+import { StatisticsApiError } from "@/modules/statistics/infrastructure/http-statistics-gateway";
 import { getStatisticsApiSession } from "@/modules/statistics/infrastructure/statistics-api-session";
 
 const FORMULA_KEY = "adaptive-v20-statistical-confidence";
@@ -173,6 +174,10 @@ export async function recalculateOverallShadow() {
     if (result.success) revalidatePath("/admin/overall");
     return result;
   }
+  return recalculateOverallFromDatabase();
+}
+
+async function recalculateOverallFromDatabase() {
   const account = await getCurrentAccount();
   const client = await getAdminClient();
   const league = await getSelectedLeague();
@@ -229,6 +234,10 @@ export async function publishOverallShadow(runId: string) {
     }
     return result;
   }
+  return publishOverallFromDatabase(runId);
+}
+
+async function publishOverallFromDatabase(runId: string) {
   const account = await getCurrentAccount();
   const client = await getAdminClient();
   const league = await getSelectedLeague();
@@ -275,32 +284,47 @@ export async function recalculateAndPublishFluidOverall() {
     }
     return result;
   }
-  const recalculation = await recalculateOverallShadow();
+  return recalculateAndPublishOverallFromDatabase();
+}
+
+async function recalculateAndPublishOverallFromDatabase() {
+  const recalculation = await recalculateOverallFromDatabase();
   if (!recalculation.success || !recalculation.runId) return recalculation;
-  const publication = await publishOverallShadow(recalculation.runId);
+  const publication = await publishOverallFromDatabase(recalculation.runId);
   return publication.success
     ? { ...recalculation, published: true }
     : { success: false, error: publication.error, runId: recalculation.runId };
 }
 
 export async function refreshFluidOverallSafely(reason: string) {
-  const session = await getStatisticsApiSession();
-  if (session) {
-    const league = await getSelectedLeague();
-    if (!league) return { success: false, error: "Escolha uma pelada para calcular o OVR." };
-    const result = await session.gateway.refreshFluidOverallSafely(league.id, reason);
-    if (result.success) {
-      revalidatePath("/admin/overall");
-      revalidatePath("/ranking");
-      revalidatePath("/jogadores", "layout");
-      revalidatePath("/cartola", "layout");
-      revalidatePath("/rodadas", "layout");
-      revalidatePath("/convocacao", "layout");
-      revalidatePath("/admin", "layout");
+  try {
+    const session = await getStatisticsApiSession();
+    if (session) {
+      const league = await getSelectedLeague();
+      if (!league) return { success: false, error: "Escolha uma pelada para calcular o OVR." };
+      try {
+        const result = await session.gateway.refreshFluidOverallSafely(league.id, reason);
+        if (result.success) {
+          revalidatePath("/admin/overall");
+          revalidatePath("/ranking");
+          revalidatePath("/jogadores", "layout");
+          revalidatePath("/cartola", "layout");
+          revalidatePath("/rodadas", "layout");
+          revalidatePath("/convocacao", "layout");
+          revalidatePath("/admin", "layout");
+        }
+        return result;
+      } catch (error) {
+        // Some backends expose the statistics API without the Overall routes.
+        if (!(error instanceof StatisticsApiError) || error.statusCode !== 404) throw error;
+      }
     }
+
+    const result = await recalculateAndPublishOverallFromDatabase();
+    if (!result.success) console.error(`Falha ao atualizar OVR com tags fixas (${reason}):`, result.error);
     return result;
+  } catch (error) {
+    console.error(`Falha ao atualizar OVR com tags fixas (${reason}):`, error);
+    return { success: false, error: "Não foi possível atualizar o OVR." };
   }
-  const result = await recalculateAndPublishFluidOverall();
-  if (!result.success) console.error(`Falha ao atualizar OVR com tags fixas (${reason}):`, result.error);
-  return result;
 }

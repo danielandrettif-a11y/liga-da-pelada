@@ -1351,7 +1351,7 @@ export async function finishRound(roundId: string, paymentPix: string, paymentTo
       revalidatePath(`/rodadas/${roundId}`);
       revalidatePath("/rodadas");
       revalidatePath("/convocacao");
-      revalidatePath("/");
+      revalidatePath("/", "layout");
       revalidatePath("/ranking");
       revalidatePath("/pagamentos");
       revalidatePath("/cartola", "layout");
@@ -1464,7 +1464,7 @@ export async function finishRound(roundId: string, paymentPix: string, paymentTo
     revalidatePath(`/rodadas/${roundId}`);
     revalidatePath("/rodadas");
     revalidatePath("/convocacao");
-    revalidatePath("/");
+    revalidatePath("/", "layout");
     revalidatePath("/ranking");
     revalidatePath("/pagamentos");
     revalidatePath("/cartola", "layout");
