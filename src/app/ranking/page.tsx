@@ -3,10 +3,14 @@ import { getFantasyRanking } from "@/lib/actions/fantasy";
 import { getRankingEssentialData, getRankingExperienceData } from "@/lib/actions/stats";
 import { getCurrentAccount } from "@/lib/auth";
 import { getSeasonTeamStandings } from "@/lib/actions/team-standings";
+import { getSelectedLeague } from "@/lib/league-context";
+import { TournamentRanking } from "@/components/TournamentRanking";
 
 export const revalidate = 0;
 
 export default async function RankingPage({ searchParams }: PageProps<"/ranking">) {
+  const selectedLeague = await getSelectedLeague();
+  if (selectedLeague?.isTournamentMode) return <TournamentRanking />;
   const params = await searchParams;
   const initialMode = params.mode === "fantasy" ? "fantasy" : params.mode === "teams" ? "teams" : "ranked";
   const initialView = params.period === "latest" || params.period === "month" ? params.period : "season";

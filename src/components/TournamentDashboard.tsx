@@ -66,17 +66,6 @@ export function TournamentDashboard({ round, tournament, canManage }: {
       <Football className="h-6 w-6 shrink-0" /><span className="min-w-0 flex-1"><span className="block text-[10px] font-black uppercase opacity-70">Próxima partida sugerida</span><span className="block truncate text-sm font-black">{teamName(next.teamA)} × {teamName(next.teamB)}</span></span><ChevronRight className="h-5 w-5" />
     </Link>}
 
-    <section className="space-y-3">
-      <div className="flex items-center justify-between px-1"><h2 className="flex items-center gap-2 text-sm font-black uppercase"><Users className="h-4 w-4 text-accent" /> Times formados</h2><span className="text-xs font-bold text-muted">{round.teams.length} times</span></div>
-      <div role="region" aria-label="Times formados. Deslize para ver os demais." tabIndex={0} className="-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-2 focus-visible:outline-2 focus-visible:outline-accent">
-        {round.teams.map((team, index) => <div key={team.id} className="w-[46%] min-w-[145px] max-w-[220px] shrink-0 snap-start">
-          <TeamMiniPitch team={team} index={index} roundId={round.id} canManageIdentity={canManage && !final?.finished} />
-        </div>)}
-      </div>
-    </section>
-
-    {canManage && !final?.finished && <RoundAvailabilityManager roundId={round.id} entries={round.round_players} canManage />}
-
     <section className="overflow-hidden rounded-2xl border border-border bg-surface">
       <div className="flex items-center justify-between gap-2 p-4"><div><h2 className="text-sm font-black uppercase">Classificação</h2><p className="mt-1 text-xs text-muted">{completed} de {fixtures.length} jogos concluídos</p></div><Trophy className="h-5 w-5 text-accent" /></div>
       <div className="overflow-x-auto"><table className="w-full text-center text-xs">
@@ -89,6 +78,17 @@ export function TournamentDashboard({ round, tournament, canManage }: {
       {tournament.drawOrder?.length && <p className="border-t border-border p-3 text-xs text-muted">Sorteio para empate total · {tournament.drawOrder.map(teamName).join(", ")}</p>}
     </section>
 
+    <section className="space-y-3">
+      <div className="flex items-center justify-between px-1"><h2 className="flex items-center gap-2 text-sm font-black uppercase"><Users className="h-4 w-4 text-accent" /> Times formados</h2><span className="text-xs font-bold text-muted">{round.teams.length} times</span></div>
+      <div role="region" aria-label="Times formados. Deslize para ver os demais." tabIndex={0} className="-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-2 focus-visible:outline-2 focus-visible:outline-accent">
+        {round.teams.map((team, index) => <div key={team.id} className="w-[46%] min-w-[145px] max-w-[220px] shrink-0 snap-start">
+          <TeamMiniPitch team={team} index={index} roundId={round.id} canManageIdentity={canManage && !final?.finished} />
+        </div>)}
+      </div>
+    </section>
+
+    {canManage && !final?.finished && <RoundAvailabilityManager roundId={round.id} entries={round.round_players} canManage />}
+
     {finalists && <section className="rounded-2xl border border-accent/30 bg-accent/5 p-4 space-y-3">
       <h2 className="flex items-center gap-2 text-sm font-black uppercase"><Trophy className="h-4 w-4 text-accent" /> Final</h2>
       <p className="text-sm font-bold">{teamName(finalists[0])} × {teamName(finalists[1])}</p>
@@ -96,8 +96,8 @@ export function TournamentDashboard({ round, tournament, canManage }: {
         : canManage && !openMatch && <Link href={matchLink(finalists[0], finalists[1])} className="block rounded-xl bg-accent p-3 text-center text-sm font-black text-background">Preparar final</Link>}
     </section>}
 
-    <section className="overflow-hidden rounded-2xl border border-border bg-surface">
-      <div className="flex items-center justify-between p-4"><div><h2 className="text-sm font-black uppercase">Confrontos</h2><p className="mt-1 text-xs text-muted">Todos contra todos · {completed}/{fixtures.length}</p></div><Football className="h-5 w-5 text-accent" /></div>
+    <details className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <summary className="flex cursor-pointer list-none items-center justify-between p-4"><div><h2 className="text-sm font-black uppercase">Confrontos</h2><p className="mt-1 text-xs text-muted">Todos contra todos · {completed}/{fixtures.length} · Toque para abrir</p></div><ChevronRight className="h-5 w-5 text-accent" /></summary>
       <div className="divide-y divide-border">{fixtures.map(({ teamA, teamB }) => {
         const match = required.get(pair(teamA, teamB));
         const a = teams.get(teamA); const b = teams.get(teamB);
@@ -110,7 +110,7 @@ export function TournamentDashboard({ round, tournament, canManage }: {
             : canManage && !openMatch && !finalists ? <Link href={matchLink(teamA, teamB)} className="shrink-0 rounded-lg border border-accent/30 px-2 py-2 text-xs font-black text-accent">Preparar</Link> : <span className="shrink-0 text-xs text-muted">Pendente</span>}
         </div>;
       })}</div>
-    </section>
+    </details>
 
     {complete && <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
       <h2 className="text-sm font-black uppercase">Jogos extras</h2>

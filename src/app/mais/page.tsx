@@ -4,6 +4,7 @@ import { getCurrentAccount, getCurrentAccountIdentity } from "@/lib/auth";
 import { logout } from "@/app/login/actions";
 import { InstallAppEntry } from "@/components/InstallAppPrompt";
 import { CallupAdminCard } from "@/components/CallupAdminCard";
+import { TournamentRulesForm } from "@/components/TournamentRulesForm";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { getActiveCallups } from "@/lib/actions/callups";
 import { getLeagueConfig } from "@/lib/actions/league";
@@ -142,6 +143,16 @@ export default async function MaisPage({ searchParams }: MaisPageProps) {
   ]);
   const accountName = identity.displayName;
   const playerAvatarUrl = identity.avatarUrl;
+
+  if (selectedLeague?.isTournamentMode && account.isAdmin) return <main className="space-y-5">
+    <div><p className="text-xs font-bold uppercase tracking-wider text-accent">{selectedLeague.name}</p><h1 className="mt-1 text-xl font-black">Configurações do torneio</h1></div>
+    <TournamentRulesForm duration={leagueConfig?.match_duration || 7} goals={leagueConfig?.goals_to_finish ?? 2} />
+    <Link href="/mais/torneios" className="glass-card flex min-h-14 items-center justify-between p-4 text-sm font-bold">Abrir torneio <ChevronRight className="h-4 w-4 text-accent" /></Link>
+    <Link href="/admin/jogadores" className="glass-card flex min-h-14 items-center justify-between p-4 text-sm font-bold">Gerenciar jogadores <ChevronRight className="h-4 w-4 text-accent" /></Link>
+    <CallupAdminCard callups={activeCallups} stadiums={stadiums} lastStadiumId={lastStadiumId}
+      playersPerTeam={leagueConfig?.players_per_team || 5} teamsPerRound={leagueConfig?.teams_per_round || 3}
+      defaultGoalsToFinish={leagueConfig?.goals_to_finish ?? 2} featureTier={selectedLeague.featureTier} tournamentMode />
+  </main>;
 
   return (
     <div className="space-y-6">

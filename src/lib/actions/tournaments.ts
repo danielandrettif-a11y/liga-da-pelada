@@ -58,3 +58,18 @@ export async function openTournamentFinal(roundId: string) {
   revalidatePath(`/rodadas/${roundId}`);
   return {};
 }
+
+export async function updateTournamentRules(duration: number, goals: number): Promise<{ error?: string }> {
+  const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
+  if (!account.isAdmin || league?.role !== "admin" || !league.isTournamentMode) return { error: "Acesso restrito ao administrador do torneio." };
+  if (!Number.isInteger(duration) || duration < 1 || duration > 90 || !Number.isInteger(goals) || goals < 0 || goals > 20) {
+    return { error: "Escolha duração de 1 a 90 minutos e meta de 0 a 20 gols." };
+  }
+  const { error } = await account.client.rpc("update_tournament_match_rules", {
+    p_league_id: league.id, p_duration: duration, p_goals: goals,
+  });
+  if (error) return { error: error.message };
+  revalidatePath("/mais");
+  revalidatePath("/mais/torneios");
+  return {};
+}
