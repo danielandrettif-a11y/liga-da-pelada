@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { saveTournamentCover, validTournamentCover } from "./tournament-cover";
+import { saveTournamentCover, validTournamentCover, publicTournamentCoverUrl } from "./tournament-cover";
 
 describe("capa do torneio", () => {
+  it("corrige capas já salvas com endereço interno sem alterar outras imagens", () => {
+    const internal = "http://supabase:8000";
+    const publicUrl = "https://api.example.com";
+    expect(publicTournamentCoverUrl(`${internal}/storage/v1/object/public/league-branding/team/cover.jpg`, publicUrl, internal))
+      .toBe(`${publicUrl}/storage/v1/object/public/league-branding/team/cover.jpg`);
+    expect(publicTournamentCoverUrl("https://other.example.com/cover.jpg", publicUrl, internal)).toBe("https://other.example.com/cover.jpg");
+  });
   it("aceita apenas imagens suportadas dentro do limite", () => {
     expect(validTournamentCover(new File(["x"], "capa.png", { type: "image/png" }))).toBe(true);
     expect(validTournamentCover(new File(["x"], "capa.svg", { type: "image/svg+xml" }))).toBe(false);

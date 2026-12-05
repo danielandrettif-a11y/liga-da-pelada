@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { CalendarDays, ChevronRight, Flag, MapPin, Trophy, Users } from "@/components/icons";
 import { getCurrentAccount } from "@/lib/auth";
+import { publicTournamentCoverUrl } from "@/lib/tournament-cover";
 import { getSelectedLeague } from "@/lib/league-context";
 
 export async function TournamentHome({ coverError = false }: { coverError?: boolean }) {
@@ -17,7 +18,7 @@ export async function TournamentHome({ coverError = false }: { coverError?: bool
   return <main className="space-y-5">
     {coverError && <p role="alert" className="rounded-xl border border-warning/40 p-3 text-sm text-warning">O torneio foi criado, mas não foi possível enviar a foto. <Link href="/mais#capa-torneio" className="font-bold underline">Tente novamente nas configurações</Link>.</p>}
     <section className="relative isolate overflow-hidden rounded-3xl border border-accent/25 bg-surface">
-      <div className="relative h-44"><Image src={info?.cover_url || "/images/cosmetics/covers/campo-domingo-profile-square-v1.webp"} fill sizes="(max-width: 640px) 100vw, 512px" alt="" className="object-cover" />
+      <div className="relative h-44"><Image src={info?.cover_url ? publicTournamentCoverUrl(info.cover_url) : "/images/cosmetics/covers/campo-domingo-profile-square-v1.webp"} fill sizes="(max-width: 640px) 100vw, 512px" alt="" className="object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#06140b] via-[#06140b]/50 to-black/20" />
         <div className="absolute inset-x-4 bottom-3"><p className="text-[10px] font-black uppercase tracking-[.18em] text-accent">Modo torneio</p><h1 className="mt-1 break-words font-athletic text-3xl font-black uppercase text-white">{league.name}</h1></div>
       </div>

@@ -261,7 +261,9 @@ export async function createTournamentWorkspace(formData: FormData) {
   if (name.length < 3 || name.length > 80 || playerList.length > 5000 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime) || location.length < 2 || location.length > 240 || (mapUrl && !/^https?:\/\//i.test(mapUrl))) redirect(`${route}?error=invalid`);
   const names = parseWhatsAppGuestList(playerList).map((player) => player.name);
   if (names.length > MAX_CALLUP_GUEST_LIST_SIZE) redirect(`${route}?error=invalid`);
+  const createStarted = performance.now();
   const { data: id, error } = await client.rpc("create_tournament_workspace", { p_name: name, p_guests: names, p_date: date, p_location: location, p_map_url: mapUrl, p_start_time: startTime });
+  console.info(JSON.stringify({ event: "tournament_create", phase: "workspace", durationMs: Math.round(performance.now() - createStarted), success: !!id && !error }));
   if (!id || error) {
     const reason = error?.code === "23505" ? "duplicate" : error?.message.includes("perfil de jogador") ? "profile" : "create";
     redirect(`${route}?error=${reason}`);
@@ -269,7 +271,9 @@ export async function createTournamentWorkspace(formData: FormData) {
   (await cookies()).set(ACTIVE_LEAGUE_COOKIE, String(id), {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365,
   });
+  const coverStarted = performance.now();
   const coverSaved = !(cover instanceof File && cover.size) || await saveTournamentCover(client, String(id), cover);
+  if (cover instanceof File && cover.size) console.info(JSON.stringify({ event: "tournament_create", phase: "cover", durationMs: Math.round(performance.now() - coverStarted), sizeBytes: cover.size, success: coverSaved }));
   revalidatePath("/", "layout");
   redirect(coverSaved ? "/" : "/?tournamentCoverError=1");
 }

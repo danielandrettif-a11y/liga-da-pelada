@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentAccount } from "@/lib/auth";
+import { TournamentCreateButton } from "@/components/TournamentCreateButton";
 import { createTournamentWorkspace } from "../../actions";
 
 export default async function TournamentModeCreation({ searchParams }: {
@@ -34,7 +35,7 @@ export default async function TournamentModeCreation({ searchParams }: {
         <input name="map_url" type="url" placeholder="https://maps.google.com/..." className="mt-2 block box-border min-w-0 max-w-full w-full rounded-xl border border-border bg-background p-3 text-base" />
       </label>
       {error && <p role="alert" className="text-sm text-warning">{error === "duplicate" ? "Já existe uma pelada ou torneio com esse nome. Escolha outro." : error === "profile" ? "Complete seu perfil de jogador antes de criar o torneio." : error === "image" ? "Escolha uma imagem JPG, PNG ou WebP de até 8 MB." : error === "invalid" ? "Confira o nome, a data, o horário e o local do torneio." : "Não foi possível criar o torneio. Tente novamente."}</p>}
-      <button type="submit" className="w-full rounded-xl bg-accent p-3 text-sm font-black text-background">Criar torneio</button>
+      <TournamentCreateButton />
     </form>
   </main>;
 }
