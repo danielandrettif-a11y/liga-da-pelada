@@ -2,10 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
+import { CalendarDays, Check, ChevronDown, Plus, Search, Trophy, Users } from "@/components/icons";
 import { createTournament } from "@/lib/actions/tournaments";
+import { setTournamentRating } from "@/lib/actions/tournament-ratings";
+import { importGuestRosterNames } from "@/app/admin/importar-lista/actions";
 
 type Callup = { id: string; date: string; ids: string[]; teamCount: number; teamSize: number };
+
+const fieldClass = "mt-2 min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-base text-foreground focus-visible:border-accent focus-visible:outline-none";
 
 export function TournamentSetup({ players, ratings, callups, initialCallup }: {
   players: { id: string; name: string }[];
@@ -20,64 +25,218 @@ export function TournamentSetup({ players, ratings, callups, initialCallup }: {
   const [teamCount, setTeamCount] = useState(initial?.teamCount || 3);
   const [teamSize, setTeamSize] = useState(initial?.teamSize || 5);
   const [selected, setSelected] = useState<string[]>([]);
+  const [savedRatings, setSavedRatings] = useState<Record<string, number>>({});
+  const [savingRating, setSavingRating] = useState<string | null>(null);
+  const [ratingError, setRatingError] = useState<{ playerId: string; message: string } | null>(null);
+  const [search, setSearch] = useState("");
+  const [addingPlayers, setAddingPlayers] = useState(false);
+  const [newNames, setNewNames] = useState("");
+  const [playerStatus, setPlayerStatus] = useState<{ error?: string; message?: string }>({});
+  const [importing, startImport] = useTransition();
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const request = useRef<string | null>(null);
-  const source = callups.find((item) => item.id === callupId);
-  const visible = source ? players.filter((player) => source.ids.includes(player.id)) : players;
-  const missing = selected.filter((id) => !ratings[id]).length;
 
-  return <form className="space-y-4" onSubmit={(event) => {
+  const source = callups.find((item) => item.id === callupId);
+  const roster = source ? players.filter((player) => source.ids.includes(player.id)) : players;
+  const searchKey = normalizeName(search);
+  const visible = roster.filter((player) => normalizeName(player.name).includes(searchKey));
+  const playerRatings = { ...ratings, ...savedRatings };
+  const presentIds = selected.filter((id) => roster.some((player) => player.id === id));
+  const presentCount = presentIds.length;
+  const missing = presentIds.filter((id) => !playerRatings[id]).length;
+  const minimum = teamCount * (teamSize - 1);
+  const capacity = teamCount * teamSize;
+  const sizeHint = presentCount < minimum ? `Marque pelo menos ${minimum} presentes.`
+    : presentCount > capacity ? `O formato comporta até ${capacity} jogadores.` : null;
+  const readiness = sizeHint || (missing ? `${missing} ${missing === 1 ? "presente ainda precisa" : "presentes ainda precisam"} de nota.` : "Tudo pronto para o sorteio.");
+
+  function changeSource(value: string) {
+    const next = callups.find((item) => item.id === value);
+    setCallupId(value);
+    setSelected([]);
+    setSearch("");
+    setError("");
+    if (next) {
+      setDate(next.date);
+      setTeamCount(next.teamCount);
+      setTeamSize(next.teamSize);
+    }
+  }
+
+  async function saveRating(playerId: string, stars: number) {
+    setSavingRating(playerId);
+    setRatingError(null);
+    try {
+      const result = await setTournamentRating(playerId, stars);
+      if (!result.success) throw new Error(result.error || "Não foi possível salvar a nota.");
+      setSavedRatings((current) => ({ ...current, [playerId]: stars }));
+    } catch (cause) {
+      setRatingError({ playerId, message: cause instanceof Error ? cause.message : "Não foi possível salvar a nota." });
+    } finally {
+      setSavingRating(null);
+    }
+  }
+
+  function addPlayers() {
+    setPlayerStatus({});
+    startImport(async () => {
+      try {
+        const result = await importGuestRosterNames(newNames);
+        if (result.error) {
+          setPlayerStatus({ error: result.error === "count" ? "Informe de 1 a 100 nomes, um por linha." : "Não foi possível adicionar os jogadores." });
+          return;
+        }
+        setPlayerStatus({ message: result.count ? `${result.count} ${result.count === 1 ? "jogador adicionado" : "jogadores adicionados"}.` : "Esses nomes já estão no elenco." });
+        setNewNames("");
+        setSearch("");
+        setAddingPlayers(false);
+        router.refresh();
+      } catch {
+        setPlayerStatus({ error: "Não foi possível confirmar a inclusão. Tente novamente." });
+      }
+    });
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sizeHint || missing || savingRating || importing) return;
     setError("");
     request.current ??= crypto.randomUUID();
     const requestId = request.current;
     startTransition(async () => {
       try {
-        const result = await createTournament({ playerIds: selected, teamCount, teamSize, date, requestId, callupId: callupId || null });
+        const result = await createTournament({ playerIds: presentIds, teamCount, teamSize, date, requestId, callupId: callupId || null });
         if (result.roundId) router.replace(`/rodadas/${result.roundId}`);
         else setError(result.error || "Não foi possível criar o torneio.");
       } catch {
         setError("Não foi possível confirmar a criação. Tente novamente.");
       }
     });
-  }}>
-    <fieldset disabled={pending} className="space-y-4">
-      <label className="block text-sm">Convocação
-        <select value={callupId} onChange={(event) => {
-          const next = callups.find((item) => item.id === event.target.value);
-          setCallupId(event.target.value);
-          setSelected([]);
-          if (next) {
-            setDate(next.date);
-            setTeamCount(next.teamCount);
-            setTeamSize(next.teamSize);
-          }
-        }} className="mt-1 block w-full rounded-xl border border-border bg-surface p-3">
-          <option value="">Selecionar direto do elenco</option>
-          {callups.map((item) => <option key={item.id} value={item.id}>{item.date.split("-").reverse().join("/")} · {item.ids.length} confirmados</option>)}
-        </select>
-      </label>
-      <div className="grid grid-cols-3 gap-2">
-        <label className="text-xs">Data<input type="date" required disabled={Boolean(source)} value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 w-full rounded-lg bg-surface p-2" /></label>
-        <label className="text-xs">Times<input type="number" min={2} max={6} required value={teamCount} onChange={(event) => setTeamCount(Number(event.target.value))} className="mt-1 w-full rounded-lg bg-surface p-2" /></label>
-        <label className="text-xs">Jogadores por time<input type="number" min={5} max={10} required value={teamSize} onChange={(event) => setTeamSize(Number(event.target.value))} className="mt-1 w-full rounded-lg bg-surface p-2" /></label>
+  }
+
+  return (
+    <form className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]" onSubmit={submit}>
+      <fieldset disabled={pending} className="min-w-0 space-y-4 rounded-2xl border border-border bg-surface p-4">
+        <legend className="sr-only">Formato do torneio</legend>
+        <div className="flex items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent"><CalendarDays className="size-5" /></span>
+          <h2 className="text-base font-black">Formato</h2>
+        </div>
+        <label className="block min-w-0 text-sm font-bold text-muted">
+          Data
+          <input type="date" required disabled={Boolean(source)} value={date} onChange={(event) => setDate(event.target.value)}
+            className={`${fieldClass} block [color-scheme:dark] disabled:opacity-75`} />
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="min-w-0 text-sm font-bold text-muted">
+            Times
+            <select value={teamCount} onChange={(event) => setTeamCount(Number(event.target.value))} className={fieldClass}>
+              {[2, 3, 4, 5, 6].map((count) => <option key={count} value={count}>{count}</option>)}
+            </select>
+          </label>
+          <label className="min-w-0 text-sm font-bold text-muted">
+            Jogadores por time
+            <select value={teamSize} onChange={(event) => setTeamSize(Number(event.target.value))} className={fieldClass}>
+              {[5, 6, 7, 8, 9, 10].map((size) => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </label>
+        </div>
+        {callups.length > 0 ? (
+          <label className="block text-sm font-bold text-muted">
+            Lista de jogadores
+            <select value={callupId} onChange={(event) => changeSource(event.target.value)} className={fieldClass}>
+              <option value="">Elenco do torneio</option>
+              {callups.map((item) => <option key={item.id} value={item.id}>{item.date.split("-").reverse().join("/")} · {item.ids.length} confirmados</option>)}
+            </select>
+          </label>
+        ) : <Link href="/mais?aba=admin" className="inline-flex min-h-9 items-center gap-2 text-sm font-bold text-accent">Abrir convocação <span aria-hidden="true">→</span></Link>}
+      </fieldset>
+
+      <fieldset disabled={pending} className="min-w-0 rounded-2xl border border-border bg-surface">
+        <legend className="sr-only">Presença e avaliações</legend>
+        <div className="space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent"><Users className="size-5" /></span>
+              <div>
+                <h2 className="text-base font-black">Presença e notas</h2>
+                <p className="text-xs text-muted">{presentCount} de {roster.length} presentes</p>
+              </div>
+            </div>
+            <button type="button" aria-expanded={addingPlayers} aria-controls="add-tournament-players" onClick={() => setAddingPlayers((open) => !open)}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-bold text-accent">
+              <Plus className="size-4" /> Adicionar
+            </button>
+          </div>
+          {addingPlayers && <div id="add-tournament-players" className="space-y-2 rounded-xl border border-border bg-background p-3">
+            <label className="block text-sm font-bold text-muted">
+              Um nome por linha
+              <textarea rows={3} maxLength={12000} value={newNames} onChange={(event) => setNewNames(event.target.value)} className={`${fieldClass} py-2`} />
+            </label>
+            <button type="button" disabled={!newNames.trim() || importing} onClick={addPlayers} className="min-h-10 rounded-lg bg-accent px-3 text-sm font-bold text-background disabled:opacity-50">
+              {importing ? "Adicionando…" : "Adicionar ao elenco"}
+            </button>
+          </div>}
+          {playerStatus.error && <p role="alert" className="text-xs text-warning">{playerStatus.error}</p>}
+          {playerStatus.message && <p role="status" className="text-xs text-accent">{playerStatus.message}</p>}
+          <label className="relative block">
+            <span className="sr-only">Buscar jogador</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar jogador"
+              className={`${fieldClass} mt-0 pl-9`} />
+          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-muted">Marque os presentes e dê uma nota de 1 a 5.</span>
+            {roster.length > 0 && <button type="button" onClick={() => setSelected(presentCount === roster.length ? [] : roster.map((player) => player.id))}
+              className="min-h-9 font-bold text-accent">
+              {presentCount === roster.length ? "Desmarcar todos" : "Marcar todos"}
+            </button>}
+          </div>
+        </div>
+        {visible.length ? <ul className="divide-y divide-border border-t border-border">
+          {visible.map((player) => {
+            const isPresent = presentIds.includes(player.id);
+            const stars = playerRatings[player.id];
+            return <li key={player.id} className={`px-4 py-1 ${isPresent ? "bg-accent/[.04]" : ""}`}>
+              <div className="flex min-w-0 items-center gap-2">
+                <label className="relative flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 text-sm font-semibold">
+                  <input type="checkbox" className="peer sr-only" checked={isPresent} onChange={(event) => setSelected((current) =>
+                    event.target.checked ? [...current, player.id] : current.filter((id) => id !== player.id))}
+                  />
+                  <span className="grid size-6 shrink-0 place-items-center rounded-md border border-muted/60 peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background">
+                    {isPresent && <Check className="size-4 text-background" aria-hidden="true" />}
+                  </span>
+                  <span className="break-words [overflow-wrap:anywhere]">{player.name}</span>
+                </label>
+                <div className="relative shrink-0">
+                  <select aria-label={`Nota de ${player.name}`} value={stars || ""} disabled={savingRating !== null}
+                    onChange={(event) => void saveRating(player.id, Number(event.target.value))}
+                    className={`min-h-10 appearance-none rounded-lg border border-border bg-background py-1 pl-2 pr-7 text-base font-semibold ${stars ? "text-accent" : "text-muted"}`}>
+                    <option value="" disabled>{savingRating === player.id ? "Salvando…" : "Dar nota"}</option>
+                    {[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{rating} ★</option>)}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-3 -translate-y-1/2 text-muted" aria-hidden="true" />
+                </div>
+              </div>
+              {ratingError?.playerId === player.id && <p role="alert" className="pb-2 text-xs text-warning">{ratingError.message}</p>}
+            </li>;
+          })}
+        </ul> : <p className="border-t border-border p-4 text-sm text-muted">{roster.length ? "Nenhum jogador encontrado." : "Adicione jogadores para montar os times."}</p>}
+      </fieldset>
+
+      <div className="sticky bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+.5rem)] z-20 rounded-2xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur md:col-span-2">
+        <p id="tournament-readiness" aria-live="polite" className="mb-2 text-center text-xs font-semibold text-muted">{readiness}</p>
+        <button type="submit" aria-describedby="tournament-readiness" disabled={Boolean(sizeHint || missing || savingRating || pending || importing)}
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-3 font-black text-background disabled:opacity-50">
+          <Trophy className="size-4" /> {pending ? "Sorteando…" : "Sortear e criar torneio"}
+        </button>
+        {error && <p role="alert" className="mt-2 text-center text-sm text-warning">{error}</p>}
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-bold">Presentes · {selected.length}</p>
-        {source && <button type="button" onClick={() => setSelected(visible.map((player) => player.id))} className="text-xs font-bold text-accent">Marcar todos os confirmados</button>}
-      </div>
-      {missing > 0 && <p className="text-sm text-warning">{missing} sem avaliação. <Link href="/admin/jogadores/avaliacoes-torneio" target="_blank" className="underline">Avaliar jogadores</Link>{" "}
-        <button type="button" onClick={() => router.refresh()} className="underline">Atualizar avaliações</button>
-      </p>}
-      <div className="grid max-h-80 gap-1 overflow-y-auto rounded-xl border border-border p-2 sm:grid-cols-2">
-        {visible.map((player) => <label key={player.id} className="flex items-center gap-2 rounded-lg bg-surface p-2 text-sm">
-          <input type="checkbox" checked={selected.includes(player.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, player.id] : current.filter((id) => id !== player.id))} />
-          <span className="flex-1">{player.name}</span><span className="text-xs text-muted">{ratings[player.id] ? `${ratings[player.id]} ★` : "Sem nota"}</span>
-        </label>)}
-      </div>
-      <button disabled={missing > 0 || selected.length === 0} className="w-full rounded-xl bg-accent p-3 font-black text-background disabled:opacity-50">{pending ? "Criando…" : "Sortear e criar torneio"}</button>
-    </fieldset>
-    {error && <p role="alert" className="text-sm text-warning">{error}</p>}
-  </form>;
+    </form>
+  );
+}
+
+function normalizeName(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
 }

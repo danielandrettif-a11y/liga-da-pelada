@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TournamentSetup } from "@/components/TournamentSetup";
+import { ArrowLeft, Trophy } from "@/components/icons";
 import { getCurrentAccount } from "@/lib/auth";
 import { getSelectedLeague } from "@/lib/league-context";
 import { getPlayers } from "@/lib/actions/players";
@@ -15,22 +16,22 @@ export default async function TournamentList({ searchParams }: { searchParams: P
   const existing = (history.data || []).flatMap(({ rounds }) => Array.isArray(rounds) ? rounds : [rounds])[0];
   if (existing) redirect(`/rodadas/${existing.id}`);
   const setup = account.isAdmin ? await Promise.all([getPlayers(), getTournamentRatings(), getActiveCallups()]) : null;
-  return <main className="space-y-5">
-    <Link href="/lobby" className="text-sm font-bold text-accent">← Lobby</Link>
-    <h1 className="text-xl font-black">{league.name}</h1>
-    {setup && <section className="glass-card space-y-4 p-4">
-      <h2 className="font-bold">Montar os times</h2>
-      <div className="flex flex-wrap gap-3 text-xs font-bold text-accent">
-        <Link href="/admin/jogadores/avaliacoes-torneio">Avaliar jogadores</Link>
-        <Link href="/admin/importar-lista">Adicionar jogadores</Link>
-        <Link href="/mais?aba=admin">Abrir convocação</Link>
+  return <main className="mx-auto max-w-4xl space-y-4 pb-3">
+    <Link href="/lobby" className="inline-flex min-h-10 items-center gap-2 text-sm font-bold text-accent">
+      <ArrowLeft className="size-4" /> Lobby
+    </Link>
+    <header className="flex items-center gap-3 rounded-2xl border border-accent/25 bg-gradient-to-br from-accent/10 to-surface p-4">
+      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent text-background"><Trophy className="size-6" /></span>
+      <div className="min-w-0">
+        <h1 className="break-words font-athletic text-2xl font-black leading-tight [overflow-wrap:anywhere]">{league.name}</h1>
+        {setup && <p className="mt-1 text-sm text-muted">Montar os times</p>}
       </div>
-      <TournamentSetup players={setup[0].filter((player) => player.is_selectable && ["player", "guest"].includes(player.member_category))}
+    </header>
+    {setup && <TournamentSetup players={setup[0].filter((player) => player.is_selectable && ["player", "guest"].includes(player.member_category))}
         ratings={setup[1]} initialCallup={query.callup || ""} callups={setup[2].filter((callup) => callup.round_type === "friendly").map((callup) => ({
           id: callup.id, date: callup.date, teamCount: callup.teams_per_round || 3, teamSize: callup.players_per_team || 5,
           ids: callup.entries.filter((entry) => entry.status === "confirmed").map((entry) => entry.player_id),
-        }))} />
-    </section>}
+        }))} />}
     {!setup && <p className="text-sm text-muted">O administrador ainda está montando os times.</p>}
   </main>;
 }
