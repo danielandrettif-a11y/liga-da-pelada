@@ -1,5 +1,3 @@
-BEGIN;
-
 CREATE TABLE public.tournament_player_ratings (
   league_id uuid NOT NULL REFERENCES public.leagues(id) ON DELETE CASCADE,
   player_id uuid NOT NULL REFERENCES public.players(id) ON DELETE CASCADE,
@@ -55,5 +53,4 @@ REVOKE ALL ON FUNCTION public.get_tournament_player_ratings(uuid),
 GRANT EXECUTE ON FUNCTION public.get_tournament_player_ratings(uuid),
   public.set_tournament_player_rating(uuid, uuid, smallint) TO authenticated;
 
-COMMIT;
 NOTIFY pgrst, 'reload schema';

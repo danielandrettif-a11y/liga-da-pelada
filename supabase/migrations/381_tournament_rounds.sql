@@ -1,5 +1,3 @@
-BEGIN;
-
 ALTER TABLE public.callups ADD COLUMN is_tournament boolean NOT NULL DEFAULT false;
 ALTER TABLE public.callups ADD CONSTRAINT tournament_callup_friendly CHECK (NOT is_tournament OR round_type = 'friendly');
 
@@ -220,5 +218,4 @@ REVOKE ALL ON FUNCTION public.create_tournament_round(uuid,date,time,integer,jso
   public.assign_tournament_match_phase() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_tournament_round(uuid,date,time,integer,jsonb,uuid,uuid),
   public.open_tournament_final(uuid) TO authenticated;
-COMMIT;
 NOTIFY pgrst, 'reload schema';
