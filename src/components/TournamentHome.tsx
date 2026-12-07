@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { CalendarDays, ChevronRight, Flag, MapPin, Trophy, Users } from "@/components/icons";
+import { LeagueInviteCard } from "./LeagueInviteCard";
 import { getCurrentAccount } from "@/lib/auth";
 import { publicTournamentCoverUrl } from "@/lib/tournament-cover";
 import { getSelectedLeague } from "@/lib/league-context";
@@ -28,6 +29,7 @@ export async function TournamentHome({ coverError = false }: { coverError?: bool
         {info?.stadium_map_url && <a href={info.stadium_map_url} target="_blank" rel="noreferrer" className="ml-6 inline-block text-xs font-bold text-accent">Abrir no mapa ↗</a>}
       </div>
     </section>
+    {account.isAdmin && <><LeagueInviteCard returnTo="/" /><Link href="/mais/torneio-vincular" className="glass-card block p-4 text-sm font-bold text-accent">Vincular convidado a uma conta →</Link></>}
     <section className="space-y-2"><h2 className="px-1 text-xs font-black uppercase tracking-wider text-muted">Seu torneio</h2>
       <Link href={event?.round_id ? `/rodadas/${event.round_id}` : "/convocacao"} className="glass-card flex min-h-20 items-center gap-3 p-4">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent">{event?.round_id ? <Trophy className="h-5 w-5" /> : <Flag className="h-5 w-5" />}</span>

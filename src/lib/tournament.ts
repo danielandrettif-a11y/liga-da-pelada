@@ -112,7 +112,26 @@ export function tournamentStandings(teamIds: string[], matches: TournamentMatch[
     }
   }
   const drawPosition = new Map(drawOrder.map((teamId, index) => [teamId, index]));
-  return [...standings.values()].sort((a, b) => b.points - a.points || b.wins - a.wins
-    || (b.goalsFor - b.goalsAgainst) - (a.goalsFor - a.goalsAgainst) || b.goalsFor - a.goalsFor
-    || (drawPosition.get(a.teamId) ?? 0) - (drawPosition.get(b.teamId) ?? 0));
+  // Confronto direto é uma minitabela de pontos entre os times empatados em pontos e saldo.
+  const groups = new Map<string, TournamentStanding[]>();
+  for (const row of standings.values()) {
+    const key = `${row.points}:${row.goalsFor - row.goalsAgainst}`;
+    groups.set(key, [...(groups.get(key) || []), row]);
+  }
+  const direct = new Map<string, number>();
+  for (const group of groups.values()) {
+    const ids = new Set(group.map((row) => row.teamId));
+    for (const id of ids) direct.set(id, 0);
+    for (const m of matches) {
+      if (!m.finished || m.phase !== "classification" || !ids.has(m.teamA) || !ids.has(m.teamB)) continue;
+      direct.set(m.teamA, (direct.get(m.teamA) || 0) + (m.scoreA > m.scoreB ? 3 : m.scoreA === m.scoreB ? 1 : 0));
+      direct.set(m.teamB, (direct.get(m.teamB) || 0) + (m.scoreB > m.scoreA ? 3 : m.scoreA === m.scoreB ? 1 : 0));
+    }
+  }
+  return [...standings.values()].sort((a, b) => b.points - a.points
+    || (b.goalsFor - b.goalsAgainst) - (a.goalsFor - a.goalsAgainst)
+    || (direct.get(b.teamId) || 0) - (direct.get(a.teamId) || 0)
+    || b.wins - a.wins || b.goalsFor - a.goalsFor || a.goalsAgainst - b.goalsAgainst
+    || (drawPosition.get(a.teamId) ?? Number.MAX_SAFE_INTEGER) - (drawPosition.get(b.teamId) ?? Number.MAX_SAFE_INTEGER)
+    || a.teamId.localeCompare(b.teamId));
 }

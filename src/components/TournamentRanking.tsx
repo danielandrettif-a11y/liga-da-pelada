@@ -5,9 +5,10 @@ import { calculateGoalkeeperMatchScouts } from "@/lib/goalkeeper-timeline";
 import { getRound } from "@/lib/actions/rounds";
 import { readTournament } from "@/lib/actions/tournaments";
 import { tournamentStandings, type TournamentMatch } from "@/lib/tournament";
+import { individualTournamentRanking } from "@/lib/tournament-individual";
 import { TeamReferenceBadge } from "./TeamReferenceBadge";
 
-export async function TournamentRanking() {
+export async function TournamentRanking({ individual = false }: { individual?: boolean }) {
   const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
   if (!league?.isTournamentMode) return null;
   const { data: tournament, error } = await account.client.from("tournaments")
@@ -16,7 +17,7 @@ export async function TournamentRanking() {
   if (!tournament) return <div className="space-y-4"><h1 className="text-xl font-black">Ranking do torneio</h1><p className="text-sm text-muted">A classificação aparecerá depois que os times forem sorteados.</p><Link href="/mais/torneios" className="text-sm font-bold text-accent">Abrir torneio →</Link></div>;
   const [round, state, detail] = await Promise.all([
     getRound(tournament.round_id), readTournament(tournament.round_id),
-    account.client.from("matches").select("id, status, team_a_id, team_b_id, score_a, score_b, duration_seconds, timer_accumulated_seconds, match_events(player_id, assist_player_id, team_id, is_own_goal, goalkeeper_a_player_id, goalkeeper_b_player_id), match_goalkeepers(player_id, team_id), match_goalkeeper_stints(player_id, team_id, entered_elapsed_seconds, left_elapsed_seconds, selected_at)")
+    account.client.from("matches").select("id, status, team_a_id, team_b_id, score_a, score_b, duration_seconds, timer_accumulated_seconds, match_players(player_id, team_id, result_eligible), match_events(event_type, player_id, assist_player_id, team_id, is_own_goal, goalkeeper_a_player_id, goalkeeper_b_player_id), match_goalkeepers(player_id, team_id), match_goalkeeper_stints(player_id, team_id, entered_elapsed_seconds, left_elapsed_seconds, selected_at)")
       .eq("round_id", tournament.round_id).eq("status", "finished"),
   ]);
   if (!round || !state) return null;
@@ -28,11 +29,20 @@ export async function TournamentRanking() {
     teamA: match.team_a_id, teamB: match.team_b_id, scoreA: match.score_a, scoreB: match.score_b,
     phase: state.phases[match.id] as TournamentMatch["phase"], finished: true,
   })), state.drawOrder || []);
+  const finalMatch = matches.find((match) => state.phases[match.id] === "final" && match.score_a !== match.score_b);
+  const championId = finalMatch ? (finalMatch.score_a > finalMatch.score_b ? finalMatch.team_a_id : finalMatch.team_b_id) : null;
+  const championPlayers = championId ? (teams.get(championId)?.team_players || []).map((entry: any) => entry.player_id) : [];
+  const individualScores = individualTournamentRanking(matches.map((match) => ({
+    status: match.status, phase: state.phases[match.id], teamA: match.team_a_id, teamB: match.team_b_id,
+    scoreA: match.score_a, scoreB: match.score_b,
+    players: (match.match_players || []).map((p: any) => ({ playerId: p.player_id, teamId: p.team_id, eligible: p.result_eligible !== false })),
+    events: (match.match_events || []).filter((e: any) => e.event_type === "goal").map((e: any) => ({ playerId: e.player_id, assistPlayerId: e.assist_player_id, ownGoal: e.is_own_goal })),
+  })), championPlayers);
   const scorers = new Map<string, number>();
   const assists = new Map<string, number>();
   const goalkeepers = new Map<string, { games: number; conceded: number; clean: number }>();
   for (const match of matches) {
-    const events = (match.match_events || []).map((event: any) => ({
+    const events = (match.match_events || []).filter((event: any) => event.event_type === "goal").map((event: any) => ({
       playerId: event.player_id, assistPlayerId: event.assist_player_id, teamId: event.team_id,
       isOwnGoal: event.is_own_goal, goalkeeperAPlayerId: event.goalkeeper_a_player_id, goalkeeperBPlayerId: event.goalkeeper_b_player_id,
     }));
@@ -81,13 +91,23 @@ export async function TournamentRanking() {
       <h1 className="mt-1 font-athletic text-3xl font-black uppercase">Ranking do torneio</h1>
       <p className="mt-1 text-sm text-muted">{league.name}</p>
     </header>
-    <section className="overflow-hidden rounded-2xl border border-border bg-surface">
+    <nav aria-label="Tipo de ranking" className="grid grid-cols-2 gap-2 rounded-2xl bg-surface p-1">
+      <Link href="/ranking" aria-current={!individual ? "page" : undefined} className={`rounded-xl p-3 text-center text-sm font-black ${!individual ? "bg-accent text-background" : "text-muted"}`}>Times</Link>
+      <Link href="/ranking?aba=individual" aria-current={individual ? "page" : undefined} className={`rounded-xl p-3 text-center text-sm font-black ${individual ? "bg-accent text-background" : "text-muted"}`}>Individual</Link>
+    </nav>
+    {individual ? <section className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <h2 className="p-4 text-sm font-black uppercase">Ranking individual</h2>
+      <p className="px-4 pb-3 text-xs text-muted">Gol 5 · Assistência 3 · Sem sofrer gol 3 · Vitória 2 · Campeão 4</p>
+      <div className="overflow-x-auto"><table className="w-full text-center text-xs"><thead><tr>{["Jogador", "G", "A", "SG", "V", "Pts"].map(label => <th key={label} className="p-2 first:text-left">{label}</th>)}</tr></thead><tbody>
+      {individualScores.map((row, i) => <tr key={row.playerId} className="border-t border-border"><th scope="row" className="p-3 text-left">{i+1}. {players.get(row.playerId) || "Jogador"}{row.champion ? " 🏆" : ""}</th>{[row.goals,row.assists,row.cleanSheets,row.wins,row.points].map((value, j) => <td key={j} className={`p-2 ${j === 4 ? "font-black text-accent" : "text-muted"}`}>{value}</td>)}</tr>)}
+      </tbody></table></div>{!individualScores.length && <p className="p-4 text-sm text-muted">O ranking começa após a primeira partida concluída.</p>}
+    </section> : <><section className="overflow-hidden rounded-2xl border border-border bg-surface">
       <h2 className="p-4 text-sm font-black uppercase">Classificação</h2>
       <div className="overflow-x-auto"><table className="w-full text-center text-xs">
-        <thead className="bg-background/40 text-muted"><tr>{["Time", "J", "V", "E", "D", "GP", "SG", "Pts"].map((label) => <th key={label} className="p-2 first:text-left" scope="col">{label}</th>)}</tr></thead>
+        <thead className="bg-background/40 text-muted"><tr>{["Time", "J", "V", "E", "D", "GP", "GC", "SG", "Pts"].map((label) => <th key={label} className="p-2 first:text-left" scope="col">{label}</th>)}</tr></thead>
         <tbody>{standings.map((row, index) => { const team = teams.get(row.teamId); return <tr key={row.teamId} className="border-t border-border">
           <th scope="row" className="min-w-[120px] p-2 text-left"><span className="flex items-center gap-2"><span className="text-muted">{index + 1}</span><TeamReferenceBadge position={team?.position} fallbackIndex={index} color={team?.color} className="h-6 w-6 text-xs" />{team?.name}</span></th>
-          {[row.games, row.wins, row.draws, row.losses, row.goalsFor, row.goalsFor - row.goalsAgainst, row.points].map((value, cell) => <td key={cell} className={`p-2 ${cell === 6 ? "font-black text-accent" : "text-muted"}`}>{value}</td>)}
+          {[row.games, row.wins, row.draws, row.losses, row.goalsFor, row.goalsAgainst, row.goalsFor - row.goalsAgainst, row.points].map((value, cell) => <td key={cell} className={`p-2 ${cell === 7 ? "font-black text-accent" : "text-muted"}`}>{value}</td>)}
         </tr>; })}</tbody>
       </table></div>
     </section>
@@ -95,6 +115,7 @@ export async function TournamentRanking() {
       <div className="grid grid-cols-2 gap-2">{highlights.map(([label, value]) => <article key={label} className="rounded-2xl border border-border bg-surface p-4"><h3 className="text-[10px] font-black uppercase tracking-wide text-accent">{label}</h3><p className="mt-2 text-sm font-bold">{value}</p></article>)}</div>
       <p className="mt-3 px-1 text-xs text-muted">Destaques incluem jogos extras e final. Defesa e ataque usam os jogos da classificação. Goleiro destaque considera jogos sem sofrer gols e média sofrida.</p>
     </section>
+    </> }
     <Link href={`/rodadas/${tournament.round_id}`} className="block rounded-xl border border-accent/30 p-3 text-center text-sm font-bold text-accent">Voltar ao torneio</Link>
   </main>;
 }

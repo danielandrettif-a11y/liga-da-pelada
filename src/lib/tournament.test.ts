@@ -24,6 +24,13 @@ describe("torneio", () => {
     expect(result.find((team) => team.teamId === "c")).toMatchObject({ games: 0, points: 0 });
   });
 
+  it("prioriza confronto direto antes dos gols pró com pontos e saldo iguais", () => {
+    const scores = [["a","b",1,0],["a","c",0,0],["a","d",0,1],["b","c",0,0],["b","d",2,1],["c","d",1,0]] as const;
+    const result = tournamentStandings(["a","b","c","d"], scores.map(([teamA,teamB,scoreA,scoreB]) => ({ teamA,teamB,scoreA,scoreB, phase:"classification" as const,finished:true })));
+    expect(result.map(row => row.teamId)).toEqual(["c","a","b","d"]);
+    expect(result.find(row => row.teamId === "b")!.goalsFor).toBeGreaterThan(result.find(row => row.teamId === "a")!.goalsFor);
+  });
+
   it("usa a ordem sorteada somente depois dos critérios esportivos", () => {
     const standings = tournamentStandings(["a", "b", "c"], [
       { teamA: "a", teamB: "b", scoreA: 2, scoreB: 0, phase: "classification", finished: true },

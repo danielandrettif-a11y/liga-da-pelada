@@ -70,10 +70,10 @@ export function TournamentDashboard({ round, tournament, canManage }: {
     <section className="overflow-hidden rounded-2xl border border-border bg-surface">
       <div className="flex items-center justify-between gap-2 p-4"><div><h2 className="text-sm font-black uppercase">Classificação</h2><p className="mt-1 text-xs text-muted">{completed} de {fixtures.length} jogos concluídos</p></div><Trophy className="h-5 w-5 text-accent" /></div>
       <div className="overflow-x-auto"><table className="w-full text-center text-xs">
-        <thead className="bg-background/40 text-muted"><tr>{["Time", "J", "V", "E", "D", "GP", "SG", "Pts"].map((label) => <th key={label} scope="col" className="px-1 py-2 first:pl-3 first:text-left">{label}</th>)}</tr></thead>
+        <thead className="bg-background/40 text-muted"><tr>{["Time", "J", "V", "E", "D", "GP", "GC", "SG", "Pts"].map((label) => <th key={label} scope="col" className="px-1 py-2 first:pl-3 first:text-left">{label}</th>)}</tr></thead>
         <tbody>{standings.map((row, index) => { const team = teams.get(row.teamId); return <tr key={row.teamId} className="border-t border-border">
           <th scope="row" className="min-w-[110px] p-2 text-left"><span className="flex items-center gap-1.5"><span className="w-4 text-center text-muted">{index + 1}</span><TeamReferenceBadge position={team?.position} fallbackIndex={teamIds.indexOf(row.teamId)} color={team?.color} className="h-6 w-6 shrink-0 text-xs" /><span className="truncate">{team?.name}</span></span></th>
-          {[row.games, row.wins, row.draws, row.losses, row.goalsFor, row.goalsFor - row.goalsAgainst, row.points].map((value, cell) => <td key={cell} className={`px-1 py-3 ${cell === 6 ? "font-black text-accent" : "text-muted"}`}>{value}</td>)}
+          {[row.games, row.wins, row.draws, row.losses, row.goalsFor, row.goalsAgainst, row.goalsFor - row.goalsAgainst, row.points].map((value, cell) => <td key={cell} className={`px-1 py-3 ${cell === 7 ? "font-black text-accent" : "text-muted"}`}>{value}</td>)}
         </tr>; })}</tbody>
       </table></div>
       {tournament.drawOrder?.length && <p className="border-t border-border p-3 text-xs text-muted">Sorteio para empate total · {tournament.drawOrder.map(teamName).join(", ")}</p>}

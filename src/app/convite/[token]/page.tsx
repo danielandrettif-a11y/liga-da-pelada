@@ -19,7 +19,7 @@ export default async function InvitePage({ params, searchParams }: {
   return <div className="mx-auto max-w-sm py-12 text-center">
     <p className="text-xs font-black uppercase tracking-[.2em] text-accent">Convite para pelada</p>
     <h1 className="mt-3 font-athletic text-3xl font-black uppercase text-white">{league.league_name}</h1>
-    <p className="mt-3 text-sm text-muted">O administrador precisa aprovar sua entrada antes de você ver os dados da pelada.</p>
+    <p className="mt-3 text-sm text-muted">Entre com sua conta para acompanhar a pelada ou o torneio. Alguns convites precisam de aprovação do administrador.</p>
     {error && <p role="alert" className="mt-5 text-sm text-red-300">Não foi possível enviar o pedido. Confira seu perfil e tente novamente.</p>}
     {sent ? <p role="status" className="mt-6 rounded-xl border border-accent/30 bg-accent/10 p-4 text-sm text-accent">Pedido enviado. Aguarde a aprovação do administrador.</p>
       : isMember ? <Link href="/lobby" className="mt-6 inline-block rounded-xl bg-accent px-5 py-3 font-bold text-black">Abrir lobby</Link>

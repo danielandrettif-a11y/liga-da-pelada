@@ -10,8 +10,8 @@ export const revalidate = 0;
 
 export default async function RankingPage({ searchParams }: PageProps<"/ranking">) {
   const selectedLeague = await getSelectedLeague();
-  if (selectedLeague?.isTournamentMode) return <TournamentRanking />;
   const params = await searchParams;
+  if (selectedLeague?.isTournamentMode) return <TournamentRanking individual={params.aba === "individual"} />;
   const initialMode = params.mode === "fantasy" ? "fantasy" : params.mode === "teams" ? "teams" : "ranked";
   const initialView = params.period === "latest" || params.period === "month" ? params.period : "season";
   const allowedFilters = new Set(["general", "pointsDef", "pointsAta", "goals", "assists", "wins", "winRate", "awards", "overall", "overallDef", "overallAta", "overallGol"]);

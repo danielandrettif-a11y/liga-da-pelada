@@ -30,11 +30,15 @@ export async function SessionBottomNav() {
       : Promise.resolve({ data: null }),
   ]);
 
+  const tournamentStarted = league.isTournamentMode && account.client
+    ? Boolean((await account.client.from("matches").select("id,rounds!inner(league_id)").eq("rounds.league_id", league.id).or("started_at.not.is.null,status.eq.live,status.eq.finished").limit(1)).data?.length)
+    : false;
   return (
     <BottomNav
       isAuthenticated={Boolean(account.user)}
       featureTier={league?.featureTier || "basic"}
       tournamentMode={Boolean(league.isTournamentMode)}
+      tournamentStarted={tournamentStarted}
       hasOpenCallup={hasOpenCallup}
       hasPendingPayment={hasPendingPayment}
       canAccessCollective={canUseCollective(account.isAdmin, linkedPlayer.data?.member_category)}

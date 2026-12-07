@@ -19,6 +19,7 @@ export function BottomNav({
   isAuthenticated,
   featureTier,
   tournamentMode = false,
+  tournamentStarted = false,
   hasOpenCallup,
   hasPendingPayment,
   canAccessCollective,
@@ -29,6 +30,7 @@ export function BottomNav({
   isAuthenticated: boolean;
   featureTier: "quick" | "basic" | "complete";
   tournamentMode?: boolean;
+  tournamentStarted?: boolean;
   hasOpenCallup: boolean;
   hasPendingPayment: boolean;
   canAccessCollective: boolean;
@@ -76,7 +78,7 @@ export function BottomNav({
       ? { href: "/pagamentos", label: "Transfermarket", icon: ArrowLeftRight, notification: hasPendingPayment }
       : null;
   const contextualItems = tournamentMode
-    ? [NAV_ITEMS[0], { href: "/convocacao", label: "Convocação", icon: Flag, notification: false }, NAV_ITEMS[3], NAV_ITEMS[5]]
+    ? [NAV_ITEMS[0], (tournamentStarted ? NAV_ITEMS[2] : { href: "/convocacao", label: "Convocação", icon: Flag, notification: false }), NAV_ITEMS[3], NAV_ITEMS[5]]
     : featureTier === "quick"
     ? [...(roundFlowItem ? [roundFlowItem] : []), NAV_ITEMS[4], NAV_ITEMS[5]]
     : [

@@ -121,6 +121,16 @@ export async function requestAccess(formData: FormData) {
   } catch {
     redirect(`/convite/${encodeURIComponent(token)}?error=request`);
   }
+  const { data: invite } = await client.rpc("lookup_league_invite", { p_token: token });
+  const inviteLeagueId = invite?.[0]?.league_id;
+  if (inviteLeagueId) {
+    const { data: member } = await client.from("league_members").select("league_id").eq("league_id", inviteLeagueId).eq("user_id", user.id).eq("is_active", true).maybeSingle();
+    if (member) {
+      (await cookies()).set(ACTIVE_LEAGUE_COOKIE, inviteLeagueId, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
+      revalidatePath("/", "layout");
+      redirect("/");
+    }
+  }
   revalidatePath(`/convite/${token}`);
   redirect(`/convite/${encodeURIComponent(token)}?sent=1`);
 }
