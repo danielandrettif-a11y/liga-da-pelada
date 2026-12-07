@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawTournamentTeams, tournamentFixtures, tournamentStandings } from "./tournament";
+import { drawTournamentTeams, tournamentFixtures, scheduleTournamentFixtures, tournamentStandings } from "./tournament";
 
 describe("torneio", () => {
   it("distribui todos os jogadores com diferença máxima de um por elenco", () => {
@@ -12,6 +12,32 @@ describe("torneio", () => {
   it("rejeita jogador sem avaliação e gera cada confronto uma vez", () => {
     expect(() => drawTournamentTeams([{ id: "a", stars: 0 as 1 }, { id: "b", stars: 2 }], 2)).toThrow();
     expect(tournamentFixtures(["a", "b", "c", "d"])).toHaveLength(6);
+  });
+
+  it.each([2, 3, 4, 5, 6])("agenda todos os confrontos de %i equipes sem duplicações", (count) => {
+    const teams = Array.from({ length: count }, (_, i) => String(i));
+    const schedule = scheduleTournamentFixtures(teams, []);
+    expect(schedule).toHaveLength(count * (count - 1) / 2);
+    expect(new Set(schedule.map((m) => [m.teamA, m.teamB].sort().join(":"))).size).toBe(schedule.length);
+    if (count >= 5) {
+      for (let i = 1; i < schedule.length; i++) {
+        expect([schedule[i - 1].teamA, schedule[i - 1].teamB]).not.toContain(schedule[i].teamA);
+        expect([schedule[i - 1].teamA, schedule[i - 1].teamB]).not.toContain(schedule[i].teamB);
+      }
+    }
+    if (count === 4) {
+      const repeated = schedule.slice(1).reduce((sum, match, index) => sum + [match.teamA, match.teamB].filter((id) => [schedule[index].teamA, schedule[index].teamB].includes(id)).length, 0);
+      expect(repeated).toBe(2); // Para quatro times, duas repetições individuais são inevitáveis.
+    }
+  });
+
+  it("considera partidas já disputadas para escolher uma próxima com descanso", () => {
+    const history = [{ teamA: "a", teamB: "b" }, { teamA: "a", teamB: "c" }];
+    const upcoming = scheduleTournamentFixtures(["a", "b", "c", "d", "e"], history);
+    expect(upcoming).toHaveLength(8);
+    expect([upcoming[0].teamA, upcoming[0].teamB]).not.toContain("a");
+    expect([upcoming[0].teamA, upcoming[0].teamB]).not.toContain("c");
+    expect(upcoming.some((match) => [match.teamA, match.teamB].sort().join("") === "ab")).toBe(false);
   });
 
   it("conta somente partidas concluídas da classificação", () => {

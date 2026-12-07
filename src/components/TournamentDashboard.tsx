@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { ArrowLeft, ChevronRight, Football, Trophy, Users } from "@/components/icons";
 import { openTournamentFinal, readTournament } from "@/lib/actions/tournaments";
-import { tournamentFixtures, tournamentStandings, type TournamentMatch } from "@/lib/tournament";
+import { tournamentFixtures, scheduleTournamentFixtures, tournamentStandings, type TournamentMatch } from "@/lib/tournament";
 import { RoundLiveStats } from "./RoundLiveStats";
 import { TournamentFinalButton } from "./TournamentFinalButton";
 import { RoundAvailabilityManager } from "./RoundAvailabilityManager";
@@ -30,10 +30,12 @@ export function TournamentDashboard({ round, tournament, canManage }: {
     ...match, teamA: match.team_a_id, teamB: match.team_b_id, scoreA: match.score_a, scoreB: match.score_b,
     finished: match.status === "finished", phase: tournament.phases[match.id] as TournamentMatch["phase"],
   }));
-  const fixtures = tournamentFixtures(teamIds);
+  const originalFixtures = tournamentFixtures(teamIds);
+  const playedFixtures = matches.filter((match) => match.phase === "classification").map((match) => ({ teamA: match.teamA, teamB: match.teamB }));
+  const fixtures = [...playedFixtures, ...scheduleTournamentFixtures(teamIds, playedFixtures)];
   const required = new Map(matches.filter((match) => match.phase === "classification").map((match) => [pair(match.teamA, match.teamB), match]));
   const completed = fixtures.filter(({ teamA, teamB }) => required.get(pair(teamA, teamB))?.finished).length;
-  const complete = completed === fixtures.length;
+  const complete = completed === originalFixtures.length;
   const openMatch = matches.find((match) => !match.finished);
   const standings = tournamentStandings(teamIds, matches, tournament.drawOrder || []);
   const final = matches.find((match) => match.phase === "final");

@@ -83,6 +83,53 @@ export function tournamentFixtures(teamIds: string[]): Array<{ teamA: string; te
   return fixtures;
 }
 
+export type TournamentFixture = { teamA: string; teamB: string };
+
+/** Minimiza jogos consecutivos e prioriza os times que aguardam há mais partidas. */
+export function scheduleTournamentFixtures(teamIds: string[], history: TournamentFixture[]): TournamentFixture[] {
+  if (teamIds.length > 6) throw new Error("O torneio aceita até seis times.");
+  const pair = (a: string, b: string) => [a, b].sort().join(":");
+  const played = new Set(history.map((match) => pair(match.teamA, match.teamB)));
+  const remaining = tournamentFixtures(teamIds).filter((match) => !played.has(pair(match.teamA, match.teamB)));
+  const previous = history.at(-1);
+  const overlap = (a: TournamentFixture | undefined, b: TournamentFixture) => a ? Number(a.teamA === b.teamA || a.teamA === b.teamB) + Number(a.teamB === b.teamA || a.teamB === b.teamB) : 0;
+  const memo = new Map<string, number>();
+  const minimum = (mask: number, last: number): number => {
+    if (!mask) return 0;
+    const key = `${mask}:${last}`;
+    const saved = memo.get(key);
+    if (saved !== undefined) return saved;
+    const prior = last < 0 ? previous : remaining[last];
+    let best = Infinity;
+    for (let i = 0; i < remaining.length; i++) {
+      if (!(mask & (1 << i))) continue;
+      const cost = overlap(prior, remaining[i]) + minimum(mask & ~(1 << i), i);
+      if (cost < best) best = cost;
+      if (best === 0) break;
+    }
+    memo.set(key, best);
+    return best;
+  };
+  let mask = (1 << remaining.length) - 1;
+  let last = -1;
+  const result: TournamentFixture[] = [];
+  const lastSeen = new Map(teamIds.map((id) => [id, -history.length - 1]));
+  history.forEach((match, index) => { lastSeen.set(match.teamA, index - history.length); lastSeen.set(match.teamB, index - history.length); });
+  while (mask) {
+    const best = minimum(mask, last);
+    const prior = last < 0 ? previous : remaining[last];
+    const candidates = remaining.map((match, index) => ({ match, index })).filter(({ index, match }) =>
+      (mask & (1 << index)) && overlap(prior, match) + minimum(mask & ~(1 << index), index) === best);
+    candidates.sort((a, b) => Math.max(lastSeen.get(a.match.teamA)!, lastSeen.get(a.match.teamB)!) - Math.max(lastSeen.get(b.match.teamA)!, lastSeen.get(b.match.teamB)!)
+      || (lastSeen.get(a.match.teamA)! + lastSeen.get(a.match.teamB)!) - (lastSeen.get(b.match.teamA)! + lastSeen.get(b.match.teamB)!) || a.index - b.index);
+    const { match, index } = candidates[0];
+    result.push(match);
+    lastSeen.set(match.teamA, result.length); lastSeen.set(match.teamB, result.length);
+    mask &= ~(1 << index); last = index;
+  }
+  return result;
+}
+
 export function tournamentStandings(teamIds: string[], matches: TournamentMatch[], drawOrder: string[] = []): TournamentStanding[] {
   const standings = new Map(teamIds.map((teamId) => [teamId, { teamId, games: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, points: 0 }]));
   for (const match of matches) {
