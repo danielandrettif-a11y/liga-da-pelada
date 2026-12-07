@@ -7,6 +7,7 @@ import { RoundLiveStats } from "./RoundLiveStats";
 import { TournamentFinalButton } from "./TournamentFinalButton";
 import { RoundAvailabilityManager } from "./RoundAvailabilityManager";
 import { TeamMiniPitch } from "./TeamMiniPitch";
+import { TournamentPlayerSwap } from "./TournamentPlayerSwap";
 import { TeamReferenceBadge } from "./TeamReferenceBadge";
 
 type Round = {
@@ -82,11 +83,12 @@ export function TournamentDashboard({ round, tournament, canManage }: {
       <div className="flex items-center justify-between px-1"><h2 className="flex items-center gap-2 text-sm font-black uppercase"><Users className="h-4 w-4 text-accent" /> Times formados</h2><span className="text-xs font-bold text-muted">{round.teams.length} times</span></div>
       <div role="region" aria-label="Times formados. Deslize para ver os demais." tabIndex={0} className="-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-2 focus-visible:outline-2 focus-visible:outline-accent">
         {round.teams.map((team, index) => <div key={team.id} className="w-[46%] min-w-[145px] max-w-[220px] shrink-0 snap-start">
-          <TeamMiniPitch team={team} index={index} roundId={round.id} canManageIdentity={canManage && !final?.finished} />
+          <TeamMiniPitch team={team} index={index} roundId={round.id} canManageIdentity={canManage && !final?.finished} allowRename />
         </div>)}
       </div>
     </section>
 
+    {canManage && !final?.finished && <TournamentPlayerSwap roundId={round.id} teams={round.teams} />}
     {canManage && !final?.finished && <RoundAvailabilityManager roundId={round.id} entries={round.round_players} canManage />}
 
     {finalists && <section className="rounded-2xl border border-accent/30 bg-accent/5 p-4 space-y-3">

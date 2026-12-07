@@ -27,6 +27,8 @@ export async function createTournament(input: {
   date: string;
   callupId: string | null;
   requestId: string;
+  duration: number;
+  goals: number;
 }) {
   const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
   if (!account.isAdmin || league?.role !== "admin") return { error: "Acesso restrito ao ADM." };
@@ -38,6 +40,8 @@ export async function createTournament(input: {
   }
   const { data: details, error: detailsError } = await account.client.from("leagues").select("tournament_start_time").eq("id", league.id).single();
   if (detailsError) return { error: "Não foi possível consultar o horário do torneio." };
+  const rules = await updateTournamentRules(input.duration, input.goals);
+  if (rules.error) return { error: rules.error };
   const draw = await drawTournamentPlayers(input.playerIds, input.teamCount);
   if (!draw.success) return { error: draw.error };
   const { data, error } = await account.client.rpc("create_tournament_round", {
@@ -58,6 +62,7 @@ export async function openTournamentFinal(roundId: string) {
   const { error } = await account.client.rpc("open_tournament_final", { p_round: roundId });
   if (error) return { error: error.message };
   revalidatePath(`/rodadas/${roundId}`);
+  revalidateTag("rounds", "max");
   return {};
 }
 
@@ -73,5 +78,31 @@ export async function updateTournamentRules(duration: number, goals: number): Pr
   if (error) return { error: error.message };
   revalidatePath("/mais");
   revalidatePath("/mais/torneios");
+  return {};
+}
+
+export async function renameTournamentTeam(roundId: string, teamId: string, name: string) {
+  const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
+  if (!account.user || !account.isAdmin || league?.role !== "admin" || !league.isTournamentMode) return { error: "Acesso restrito ao ADM do torneio." };
+  const normalized = name.trim().replace(/\s+/g, " ");
+  if (!normalized || normalized.length > 40) return { error: "Informe um nome de até 40 caracteres." };
+  const { data: round } = await account.client.from("rounds").select("id").eq("id", roundId).eq("league_id", league.id).maybeSingle();
+  if (!round) return { error: "Torneio não encontrado." };
+  const { data, error } = await account.client.from("teams").update({ name: normalized }).eq("id", teamId).eq("round_id", roundId).select("id").maybeSingle();
+  if (error || !data) return { error: error?.message || "Time não encontrado." };
+  revalidatePath(`/rodadas/${roundId}`);
+  revalidateTag("rounds", "max");
+  return {};
+}
+
+export async function swapTournamentPlayers(roundId: string, playerAId: string, playerBId: string) {
+  const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
+  if (!account.user || !account.isAdmin || league?.role !== "admin" || !league.isTournamentMode) return { error: "Acesso restrito ao ADM do torneio." };
+  const { data: round } = await account.client.from("rounds").select("id").eq("id", roundId).eq("league_id", league.id).maybeSingle();
+  if (!round) return { error: "Torneio não encontrado." };
+  const { error } = await account.client.rpc("swap_round_team_players", { p_round_id: roundId, p_player_a_id: playerAId, p_player_b_id: playerBId });
+  if (error) return { error: error.message };
+  revalidatePath(`/rodadas/${roundId}`);
+  revalidateTag("rounds", "max");
   return {};
 }

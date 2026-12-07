@@ -8,6 +8,7 @@ import { TeamCrest } from "./TeamCrest";
 import { TeamReferenceBadge } from "./TeamReferenceBadge";
 import { ChevronDown, Crown, Loader2 } from "@/components/icons";
 import { setRoundTeamCaptain, setRoundTeamVestColor } from "@/lib/actions/rounds";
+import { renameTournamentTeam } from "@/lib/actions/tournaments";
 import { VEST_COLORS } from "@/lib/vest-colors";
 
 type PitchPlayerProfile = string | null | undefined;
@@ -45,6 +46,7 @@ type TeamMiniPitchProps = {
   showPositionDetails?: boolean;
   roundId?: string;
   canManageIdentity?: boolean;
+  allowRename?: boolean;
 };
 
 const POSITIONS: Record<number, Array<[number, number]>> = {
@@ -109,10 +111,12 @@ function getPositionAwareCoordinates(players: Array<{ player: PitchPlayerDetails
   return { coordinates, countByRole };
 }
 
-export function TeamMiniPitch({ team, index, selectedPlayerId, onPlayerClick, showPositionDetails = false, roundId, canManageIdentity = false }: TeamMiniPitchProps) {
+export function TeamMiniPitch({ team, index, selectedPlayerId, onPlayerClick, showPositionDetails = false, roundId, canManageIdentity = false, allowRename = false }: TeamMiniPitchProps) {
   const router = useRouter();
   const [captainId, setCaptainId] = useState(team.captain_player_id || "");
   const [teamColor, setTeamColor] = useState(team.color || "#22c55e");
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [teamName, setTeamName] = useState(team.name);
   const [colorSelectorOpen, setColorSelectorOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -174,6 +178,17 @@ export function TeamMiniPitch({ team, index, selectedPlayerId, onPlayerClick, sh
       router.refresh();
     }
     setPending(false);
+  }
+
+  async function saveName() {
+    if (!roundId || pending) return;
+    setPending(true); setMessage("");
+    try {
+      const result = await renameTournamentTeam(roundId, team.id, teamName);
+      if (result.error) setMessage(result.error);
+      else { setRenameOpen(false); router.refresh(); }
+    } catch { setMessage("Não foi possível alterar o nome."); }
+    finally { setPending(false); }
   }
 
   return (
@@ -271,6 +286,10 @@ export function TeamMiniPitch({ team, index, selectedPlayerId, onPlayerClick, sh
       </div>
       {canManageIdentity && (
         <div className="mt-1.5 rounded-lg border border-border/70 bg-background/55 p-1.5">
+          {allowRename && <div className="mb-1 border-b border-border/70 pb-1">
+            <button type="button" aria-expanded={renameOpen} onClick={() => setRenameOpen(!renameOpen)} className="min-h-8 w-full text-left text-[9px] font-bold text-accent">✎ Alterar nome</button>
+            {renameOpen && <div className="space-y-1"><input aria-label="Nome do time" maxLength={40} value={teamName} onChange={(event) => setTeamName(event.target.value)} className="w-full min-w-0 rounded-md border border-border bg-background p-1 text-xs" /><button type="button" disabled={pending || !teamName.trim()} onClick={() => void saveName()} className="min-h-8 w-full rounded-md bg-accent px-1 text-xs font-bold text-background disabled:opacity-50">Salvar</button></div>}
+          </div>}
           <button
             type="button"
             disabled={pending}

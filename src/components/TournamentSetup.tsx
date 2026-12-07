@@ -12,18 +12,22 @@ type Callup = { id: string; date: string; ids: string[]; teamCount: number; team
 
 const fieldClass = "mt-2 min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-base text-foreground focus-visible:border-accent focus-visible:outline-none";
 
-export function TournamentSetup({ players, ratings, callups, initialCallup, initialDate }: {
+export function TournamentSetup({ players, ratings, callups, initialCallup, initialDate, initialDuration, initialGoals }: {
   players: { id: string; name: string }[];
   ratings: Record<string, number>;
   callups: Callup[];
   initialCallup: string;
   initialDate?: string | null;
+  initialDuration: number;
+  initialGoals: number;
 }) {
   const router = useRouter();
   const initial = callups.find((item) => item.id === initialCallup);
   const [callupId, setCallupId] = useState(initial?.id || "");
   const [date, setDate] = useState(initial?.date || initialDate || new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }));
   const [teamCount, setTeamCount] = useState(initial?.teamCount || 3);
+  const [duration, setDuration] = useState(initialDuration);
+  const [goals, setGoals] = useState(initialGoals);
   const [teamSize, setTeamSize] = useState(initial?.teamSize || 5);
   const [selected, setSelected] = useState<string[]>([]);
   const [savedRatings, setSavedRatings] = useState<Record<string, number>>({});
@@ -107,7 +111,7 @@ export function TournamentSetup({ players, ratings, callups, initialCallup, init
     const requestId = request.current;
     startTransition(async () => {
       try {
-        const result = await createTournament({ playerIds: presentIds, teamCount, teamSize, date, requestId, callupId: callupId || null });
+        const result = await createTournament({ playerIds: presentIds, teamCount, teamSize, date, duration, goals, requestId, callupId: callupId || null });
         if (result.roundId) router.replace(`/rodadas/${result.roundId}`);
         else setError(result.error || "Não foi possível criar o torneio.");
       } catch {
@@ -143,6 +147,17 @@ export function TournamentSetup({ players, ratings, callups, initialCallup, init
             </select>
           </label>
         </div>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="min-w-0 text-sm font-bold text-muted">Tempo (minutos)
+            <input type="number" min={1} max={90} required value={duration} onChange={(event) => setDuration(Number(event.target.value))} className={fieldClass} />
+          </label>
+          <label className="min-w-0 text-sm font-bold text-muted">Gols para vencer
+            <select value={goals} onChange={(event) => setGoals(Number(event.target.value))} className={fieldClass}>
+              <option value={0}>Sem limite</option>{Array.from({ length: 20 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+            </select>
+          </label>
+        </div>
+        <p className="text-xs text-muted">Você pode alterar essas regras depois nas configurações.</p>
         {callups.length > 0 ? (
           <label className="block text-sm font-bold text-muted">
             Lista de jogadores
