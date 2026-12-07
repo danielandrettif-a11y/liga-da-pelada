@@ -671,7 +671,7 @@ BEGIN
   FROM public.players player
   JOIN public.league_members member ON member.player_id = player.id
     AND member.league_id = selected_round.league_id AND member.is_active
-  
+
   LEFT JOIN public.get_latest_draft_overalls_for_league(selected_round.league_id) overall
     ON overall.player_id = player.id
   WHERE player.id = ANY(source_player_ids);
