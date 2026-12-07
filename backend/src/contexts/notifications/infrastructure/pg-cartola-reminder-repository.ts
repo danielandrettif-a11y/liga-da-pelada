@@ -250,8 +250,8 @@ export function pgCartolaReminderRepository(pool: Pool): CartolaReminderReposito
            ) lineup ON lineup.user_id = ap.user_id
            WHERE lm.league_id = $1::uuid
              AND lm.is_active = true
-             AND p.is_selectable = true
-             AND p.member_category = 'player'`,
+             AND lm.is_selectable = true
+             AND lm.member_category = 'player'`,
           [round.league_id, round.fantasy_round_id],
         );
 

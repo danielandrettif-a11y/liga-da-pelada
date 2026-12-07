@@ -34,7 +34,7 @@ export class PgCollectiveRepository implements CollectiveRepository {
 
   async getCandidates(actor: Actor, leagueId: string): Promise<any[] | null> {
     return this.authenticated(actor, async (client) => {
-      const access = await client.query(`SELECT l.feature_tier,public.is_league_admin(l.id) AS is_admin,p.member_category
+      const access = await client.query(`SELECT l.feature_tier,public.is_league_admin(l.id) AS is_admin,public.category_in_group($1::uuid,p.id) AS member_category
         FROM public.leagues l LEFT JOIN public.account_profiles ap ON ap.user_id=$2::uuid
         LEFT JOIN public.players p ON p.id=ap.player_id
         WHERE l.id=$1::uuid AND public.is_league_member(l.id)`, [leagueId, actor.userId]);

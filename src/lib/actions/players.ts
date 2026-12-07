@@ -1,5 +1,7 @@
 "use server";
 
+import { playerInMembership } from "@/lib/member-player";
+
 import { revalidatePath, revalidateTag } from "next/cache";
 import { cache } from "react";
 import { createClient as createServerClient } from "../supabase/server";
@@ -59,12 +61,14 @@ function normalizeOverallTraits(value: unknown) {
 }
 
 function playerWithLeagueProfile(member: any): Player | null {
-  const player = Array.isArray(member?.players) ? member.players[0] : member?.players;
+  const player = playerInMembership(member);
   if (!player) return null;
   const playerProfile = member.player_profile ?? player.player_profile;
   const overallTraits = Array.isArray(member.overall_traits) ? member.overall_traits : player.overall_traits;
   return {
     ...player,
+    member_category: member.member_category ?? player.member_category,
+    is_selectable: member.is_selectable ?? player.is_selectable,
     player_profile: playerProfile,
     primary_position: member.primary_position ?? null,
     secondary_position: member.secondary_position ?? null,
@@ -144,7 +148,7 @@ export async function getPlayers(selectableOnly = false) {
   const client = account.client;
   const { data, error } = await client
     .from("league_members")
-    .select("player_profile, primary_position, secondary_position, initial_player_profile, overall_traits, overall_seed_mode, players(*)")
+    .select("member_category, is_selectable, player_profile, primary_position, secondary_position, initial_player_profile, overall_traits, overall_seed_mode, players(*)")
     .eq("league_id", league.id)
     .eq("is_active", true);
 
@@ -178,7 +182,7 @@ export async function getSelectableLeaguePlayers(leagueId: string) {
   const client = account.client;
   const { data, error } = await client
     .from("league_members")
-    .select("player_profile, primary_position, secondary_position, initial_player_profile, overall_traits, overall_seed_mode, players(*)")
+    .select("member_category, is_selectable, player_profile, primary_position, secondary_position, initial_player_profile, overall_traits, overall_seed_mode, players(*)")
     .eq("league_id", leagueId)
     .eq("is_active", true)
     .order("joined_at");
@@ -211,7 +215,7 @@ export async function getPlayer(id: string) {
   }
   const client = account.client;
   const { data: membership } = await client.from("league_members")
-    .select("player_id, player_profile, primary_position, secondary_position, initial_player_profile, overall_traits, overall_seed_mode")
+    .select("player_id, member_category, is_selectable, player_profile, primary_position, secondary_position, initial_player_profile, overall_traits, overall_seed_mode")
     .eq("league_id", league.id).eq("player_id", id).eq("is_active", true).maybeSingle();
   if (!membership) return null;
   const { data, error } = await client
@@ -757,10 +761,10 @@ export async function updatePlayer(id: string, input: Partial<CreatePlayerInput>
     ...(input.name !== undefined ? { name: input.name.trim() } : {}),
     ...(input.nickname !== undefined ? { nickname: input.nickname.trim() || null } : {}),
     ...(input.avatar_url !== undefined ? { avatar_url: input.avatar_url || null } : {}),
-    ...(input.member_category !== undefined ? { member_category: input.member_category } : {}),
-    ...(input.is_selectable !== undefined ? { is_selectable: input.is_selectable } : {}),
   };
   const membershipInput = {
+    ...(input.member_category !== undefined ? { member_category: input.member_category } : {}),
+    ...(input.is_selectable !== undefined ? { is_selectable: input.is_selectable } : {}),
     ...(input.player_profile !== undefined ? {
       player_profile: normalizeLineProfile(input.player_profile),
       initial_player_profile: normalizeLineProfile(input.player_profile),
@@ -901,7 +905,7 @@ export async function savePlayer(playerId: string | null, formData: FormData) {
         .select("avatar_url, avatar_alternate_url, member_category, is_selectable, player_profile, overall_traits, is_goalkeeper")
         .eq("id", playerId).single(),
       client.from("league_members")
-        .select("player_profile, primary_position, secondary_position, overall_traits")
+        .select("member_category, is_selectable, player_profile, primary_position, secondary_position, overall_traits")
         .eq("league_id", selectedLeague!.id).eq("player_id", playerId).eq("is_active", true).single(),
     ]);
 
@@ -910,8 +914,8 @@ export async function savePlayer(playerId: string | null, formData: FormData) {
     }
     currentAvatarUrl = currentPlayer.avatar_url;
     currentAlternateAvatarUrl = currentPlayer.avatar_alternate_url || null;
-    currentCategory = currentPlayer.member_category as MemberCategory;
-    currentSelectable = currentPlayer.is_selectable;
+    currentCategory = currentMembership.member_category as MemberCategory;
+    currentSelectable = currentMembership.is_selectable;
     currentPlayerProfile = (currentMembership.player_profile ?? currentPlayer.player_profile) as PlayerProfile | null;
     currentOverallTraits = normalizeOverallTraits(currentMembership.overall_traits ?? currentPlayer.overall_traits);
     currentPrimaryPosition = currentMembership.primary_position as LinePosition | null;
@@ -1009,9 +1013,7 @@ export async function savePlayer(playerId: string | null, formData: FormData) {
         ...(isLeagueAdmin ? { profile_bio: playerData.profile_bio } : {}),
         avatar_url: playerData.avatar_url,
         avatar_alternate_url: playerData.avatar_alternate_url,
-        is_goalkeeper: playerData.is_goalkeeper,
-        member_category: playerData.member_category,
-        is_selectable: playerData.is_selectable,
+
       }).eq("id", id)
     : client.from("players").insert([playerData]);
 
@@ -1031,6 +1033,8 @@ export async function savePlayer(playerId: string | null, formData: FormData) {
       player_id: id,
       role: "player",
       is_active: true,
+      member_category: memberCategory,
+      is_selectable: isSelectable,
       player_profile: playerData.player_profile,
       initial_player_profile: playerData.player_profile,
       overall_traits: playerData.overall_traits,
@@ -1044,6 +1048,8 @@ export async function savePlayer(playerId: string | null, formData: FormData) {
     }
   } else if (isLeagueAdmin) {
     const { error: membershipError } = await client.from("league_members").update({
+      member_category: memberCategory,
+      is_selectable: isSelectable,
       player_profile: playerData.player_profile,
       initial_player_profile: playerData.player_profile,
       overall_traits: playerData.overall_traits,

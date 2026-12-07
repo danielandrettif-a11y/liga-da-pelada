@@ -44,7 +44,7 @@ describe("pgRosterRegistrationRepository", () => {
     await expect(pgRosterRegistrationRepository(pool).listMergeCandidates(leagueId, guestId, actor))
       .resolves.toEqual([]);
     expect(query).toHaveBeenCalledWith(expect.stringContaining("target.player_id = $2::uuid"), [leagueId, guestId]);
-    expect(query).toHaveBeenCalledWith(expect.stringContaining("player.member_category IN"), [leagueId, guestId]);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("member.member_category IN"), [leagueId, guestId]);
   });
 
   it("preserves the active match conflict returned by the merge function", async () => {

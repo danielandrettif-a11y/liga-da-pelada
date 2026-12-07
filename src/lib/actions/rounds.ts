@@ -1108,9 +1108,11 @@ export async function createRoundWithTeams(
 
     if (allPlayerIds.length > 0) {
       const { data: eligiblePlayers, error: eligibleError } = await client
-        .from("players")
-        .select("id")
-        .in("id", allPlayerIds)
+        .from("league_members")
+        .select("player_id")
+        .eq("league_id", league.id)
+        .eq("is_active", true)
+        .in("player_id", allPlayerIds)
         .eq("is_selectable", true)
         .in("member_category", ["player", "guest"]);
       if (eligibleError || (eligiblePlayers?.length || 0) !== allPlayerIds.length) {

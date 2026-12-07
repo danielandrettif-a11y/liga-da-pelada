@@ -103,8 +103,7 @@ export function pgPlayerManagementRepository(pool: Pool): PlayerManagementReposi
       if (command.name !== undefined) addPlayerField("name", command.name);
       if (command.nickname !== undefined) addPlayerField("nickname", command.nickname);
       if (command.avatarUrl !== undefined) addPlayerField("avatar_url", command.avatarUrl);
-      if (command.memberCategory !== undefined) addPlayerField("member_category", command.memberCategory);
-      if (command.isSelectable !== undefined) addPlayerField("is_selectable", command.isSelectable);
+
       if (playerFields.length) {
         playerValues.push(playerId);
         await client.query(
@@ -115,6 +114,8 @@ export function pgPlayerManagementRepository(pool: Pool): PlayerManagementReposi
 
       const memberFields: string[] = [];
       const memberValues: unknown[] = [];
+      if (command.memberCategory !== undefined) { memberValues.push(command.memberCategory); memberFields.push(`member_category = $${memberValues.length}`); }
+      if (command.isSelectable !== undefined) { memberValues.push(command.isSelectable); memberFields.push(`is_selectable = $${memberValues.length}`); }
       if (command.playerProfile !== undefined) {
         memberValues.push(command.playerProfile);
         memberFields.push(`player_profile = $${memberValues.length}`, `initial_player_profile = $${memberValues.length}`);

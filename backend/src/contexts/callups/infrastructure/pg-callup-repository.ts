@@ -153,7 +153,7 @@ export function pgCallupRepository(pool: Pool): CallupRepository {
                  'player', jsonb_build_object(
                    'id', p.id, 'name', p.name, 'nickname', p.nickname, 'avatar_url', p.avatar_url,
                    'player_profile', p.player_profile, 'is_goalkeeper', COALESCE(p.is_goalkeeper, false),
-                   'member_category', p.member_category
+                   'member_category', public.category_in_group(c.league_id,p.id)
                  )
                ) ORDER BY (ce.status::text IN ('waitlist', 'waitlisted')), ce.position)
                FROM public.callup_entries ce
@@ -625,7 +625,7 @@ export function pgCallupRepository(pool: Pool): CallupRepository {
                JOIN public.players player ON player.id = member.player_id
                WHERE member.league_id = league.id AND member.is_active
                  AND member.player_id = requested.player_id
-                 AND (league.feature_tier <> 'quick' OR player.member_category = 'guest')
+                 AND (league.feature_tier <> 'quick' OR member.member_category = 'guest')
              )
            ) AND public.is_league_member(league.id) AS allowed
            FROM public.callups callup

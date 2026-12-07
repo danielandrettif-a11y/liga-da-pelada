@@ -201,7 +201,7 @@ export class PgFantasyAdminRepository implements FantasyAdminRepository {
       const empty: SeasonPassDashboardData = { authenticated: true, available: false, progress: 0, maxProgress: 40,
         mode: "athlete", participations: 0, activeWeeks: 0, validLineups: 0, shopCycleRemainder: 0,
         shopBonusPoints: 0, nextMilestone: 1, playerName: null, playerAvatarUrl: null, events: [] };
-      const context = await client.query(`SELECT fs.id AS fantasy_season_id, player.name, player.avatar_url, player.member_category
+      const context = await client.query(`SELECT fs.id AS fantasy_season_id, player.name, player.avatar_url, public.category_in_group($1::uuid,player.id) AS member_category
         FROM public.account_profiles profile
         JOIN public.players player ON player.id=profile.player_id
         JOIN public.seasons s ON s.league_id=$1::uuid AND s.status='active'

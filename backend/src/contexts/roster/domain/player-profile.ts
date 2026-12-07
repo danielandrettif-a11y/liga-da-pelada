@@ -66,7 +66,7 @@ export type SavePlayerProfileCommand = {
 export function canLeagueAdminAssignOfficialCategory(
   currentCategory: MemberCategory | null | undefined,
 ): boolean {
-  return currentCategory === "player" || currentCategory === "guest";
+  return Boolean(currentCategory);
 }
 
 function text(value: unknown, label: string, maximum: number, required = false): string | null {

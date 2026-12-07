@@ -93,7 +93,7 @@ export function pgPlayerHistoryRepository(pool: Pool): PlayerHistoryRepository {
         `SELECT stats.player_id, stats.round_id, stats.goals, stats.assists, stats.wins,
                 stats.points, stats.games, stats.defensive_clean_games,
                 stats.defensive_one_goal_games, stats.team_goals_conceded,
-                player.player_profile, player.member_category, player.is_selectable
+                player.player_profile, public.category_in_group($1::uuid,player.id) AS member_category, public.selectable_in_group($1::uuid,player.id) AS is_selectable
            FROM public.player_round_stats stats
            JOIN public.rounds round_item ON round_item.id = stats.round_id
            JOIN public.players player ON player.id = stats.player_id

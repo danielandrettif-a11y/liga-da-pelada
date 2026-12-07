@@ -1,5 +1,7 @@
 "use server";
 
+import { playerInMembership } from "@/lib/member-player";
+
 import { cache } from "react";
 import { createClient as createServerClient } from "../supabase/server";
 import { getSelectedLeague } from "../league-context";
@@ -445,12 +447,12 @@ export async function calculateRoundStats(roundId: string) {
     const roundPlayerIds = (round.round_players || []).map((item: any) => item.player_id);
     const { data: roundPlayerMemberships, error: profileError } = roundPlayerIds.length
       ? await client.from("league_members")
-        .select("player_id, player_profile, overall_traits, players!inner(id, name, avatar_url, member_category, is_selectable)")
+        .select("player_id, member_category, is_selectable, player_profile, overall_traits, players!inner(id, name, avatar_url, member_category, is_selectable)")
         .eq("league_id", selectedLeague.id).eq("is_active", true).in("player_id", roundPlayerIds)
       : { data: [], error: null };
     if (profileError) throw new Error(`Erro ao buscar posições dos atletas: ${profileError.message}`);
     const roundPlayerProfiles = (roundPlayerMemberships || []).map((membership: any) => {
-      const player = Array.isArray(membership.players) ? membership.players[0] : membership.players;
+      const player = playerInMembership(membership);
       const traits = Array.isArray(membership.overall_traits) ? membership.overall_traits : [];
       return {
         ...player,

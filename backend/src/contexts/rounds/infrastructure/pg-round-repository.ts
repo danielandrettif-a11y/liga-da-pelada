@@ -629,8 +629,8 @@ export function pgRoundRepository(pool: Pool, recalculateStats = persistRoundSta
            FROM public.players player
            JOIN public.league_members member ON member.player_id = player.id
            WHERE member.league_id = $1::uuid AND member.is_active
-             AND player.id = ANY($2::uuid[]) AND player.is_selectable
-             AND player.member_category IN ('player', 'guest')`,
+             AND player.id = ANY($2::uuid[]) AND member.is_selectable
+             AND member.member_category IN ('player', 'guest')`,
           [leagueId, playerIds],
         );
         if (eligibleResult.rows.length !== playerIds.length) {
@@ -1026,7 +1026,7 @@ export function pgRoundRepository(pool: Pool, recalculateStats = persistRoundSta
           member_category: string;
         }>(
           `SELECT rp.player_id, p.id, p.name, p.nickname, p.avatar_url,
-                  p.player_profile, p.is_goalkeeper, p.member_category
+                  p.player_profile, p.is_goalkeeper, public.category_in_group($1::uuid,p.id) AS member_category
            FROM public.round_players rp
            JOIN public.players p ON p.id = rp.player_id
            WHERE rp.round_id = $1::uuid
@@ -1596,7 +1596,7 @@ export function pgRoundRepository(pool: Pool, recalculateStats = persistRoundSta
            JOIN public.player_season_stats stats
              ON stats.player_id = player.id AND stats.season_id = round_item.season_id
              AND stats.round_type = 'official' AND stats.rounds_count >= 3
-           WHERE player.member_category = 'player' AND player.is_selectable
+           WHERE member.member_category = 'player' AND member.is_selectable
            ORDER BY random()
            LIMIT 3`,
           [roundId, leagueId, callupId],
@@ -1719,8 +1719,8 @@ export function pgRoundRepository(pool: Pool, recalculateStats = persistRoundSta
            FROM public.league_members member
            JOIN public.players player ON player.id = member.player_id
            WHERE member.league_id = $1::uuid AND member.is_active
-             AND member.player_id = ANY($2::uuid[]) AND player.is_selectable
-             AND player.member_category IN ('player', 'guest')`,
+             AND member.player_id = ANY($2::uuid[]) AND member.is_selectable
+             AND member.member_category IN ('player', 'guest')`,
           [leagueId, input.playerIds],
         );
         if (memberResult.rows.length !== input.playerIds.length) {

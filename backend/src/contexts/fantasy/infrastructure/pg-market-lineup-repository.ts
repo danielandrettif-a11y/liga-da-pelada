@@ -260,9 +260,10 @@ export class PgFantasyMarketLineupRepository implements FantasyMarketLineupRepos
                 5.0 as price,
                 70 as overall
          FROM public.players p
-         WHERE p.is_selectable = true
+         JOIN public.league_members member ON member.player_id=p.id
+         WHERE member.league_id=$1::uuid AND member.is_active AND member.is_selectable = true AND member.member_category='player'
          ORDER BY p.name ASC`,
-        []
+        [leagueId]
       );
 
       const players: FantasyMarketPlayerSummary[] = playersRes.rows.map((row: any) => ({
@@ -503,7 +504,7 @@ export class PgFantasyMarketLineupRepository implements FantasyMarketLineupRepos
         FROM public.fantasy_lineups l WHERE l.fantasy_round_id=$1::uuid`, [round.rows[0].id]);
       const players = await client.query(`SELECT lm.player_id, lm.player_profile,
         lm.primary_position, lm.secondary_position,
-        jsonb_build_object('id',p.id,'member_category',p.member_category,'is_selectable',p.is_selectable) AS players
+        jsonb_build_object('id',p.id,'member_category',lm.member_category,'is_selectable',lm.is_selectable) AS players
         FROM public.league_members lm JOIN public.players p ON p.id=lm.player_id
         WHERE lm.league_id=$1::uuid AND lm.is_active`, [leagueId]);
       return { settings: settings.rows[0]?.value ?? null, lineups: lineups.rows, players: players.rows };

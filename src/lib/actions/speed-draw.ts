@@ -1,5 +1,7 @@
 "use server";
 
+import { playerInMembership } from "@/lib/member-player";
+
 import { revalidatePath } from "next/cache";
 import { getCurrentAccount } from "../auth";
 import { getSelectedLeague } from "../league-context";
@@ -52,13 +54,13 @@ export async function drawTeamsBySpeedOnServer(input: {
 
   const { data: members, error: membersError } = await account.client
     .from("league_members")
-    .select("player_id, speed_rating, players!inner(id, is_selectable, member_category)")
+    .select("player_id, member_category, is_selectable, speed_rating, players!inner(id, is_selectable, member_category)")
     .eq("league_id", activeLeague.id)
     .eq("is_active", true)
     .in("player_id", playerIds);
   if (membersError) return { success: false, error: membersError.message };
   const eligibleIds = new Set((members || []).filter((member: any) => {
-    const player = Array.isArray(member.players) ? member.players[0] : member.players;
+    const player = playerInMembership(member);
     return player?.is_selectable && ["player", "guest"].includes(player.member_category);
   }).map((member: any) => member.player_id));
   if (eligibleIds.size !== playerIds.length || playerIds.some((id) => !eligibleIds.has(id))) {

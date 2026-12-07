@@ -1,5 +1,7 @@
 "use server";
 
+import { playerInMembership } from "@/lib/member-player";
+
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { cache } from "react";
@@ -717,7 +719,7 @@ export async function getFantasyDashboard() {
       ? Promise.resolve({ data: marketReadModel.players || [] })
       : account.client
           .from("league_members")
-          .select("player_id, player_profile, primary_position, secondary_position, overall_traits, players!inner(id, name, avatar_url, is_goalkeeper, member_category, is_selectable)")
+          .select("player_id, member_category, is_selectable, player_profile, primary_position, secondary_position, overall_traits, players!inner(id, name, avatar_url, is_goalkeeper, member_category, is_selectable)")
           .eq("league_id", season.league_id).eq("is_active", true),
     marketReadModel
       ? Promise.resolve({ data: marketReadModel.history || [] })
@@ -778,7 +780,7 @@ export async function getFantasyDashboard() {
   const normalizedSelectablePlayers = marketReadModel
     ? (selectablePlayers || [])
     : (selectablePlayers || []).flatMap((membership: any) => {
-      const player = Array.isArray(membership.players) ? membership.players[0] : membership.players;
+      const player = playerInMembership(membership);
       if (!player?.is_selectable || player.member_category !== "player") return [];
       return [{
         ...player,
@@ -799,11 +801,11 @@ export async function getFantasyDashboard() {
   const { data: additionalPlayers } = additionalPlayerIds.length
     ? await account.client
         .from("league_members")
-        .select("player_id, player_profile, primary_position, secondary_position, overall_traits, players!inner(id, name, avatar_url, is_goalkeeper, member_category, is_selectable)")
+        .select("player_id, member_category, is_selectable, player_profile, primary_position, secondary_position, overall_traits, players!inner(id, name, avatar_url, is_goalkeeper, member_category, is_selectable)")
         .eq("league_id", season.league_id).in("player_id", additionalPlayerIds)
     : { data: [] as any[] };
   const normalizedAdditionalPlayers = (additionalPlayers || []).map((membership: any) => {
-    const player = Array.isArray(membership.players) ? membership.players[0] : membership.players;
+    const player = playerInMembership(membership);
     return {
       ...player,
       player_profile: membership.player_profile,
@@ -3044,7 +3046,7 @@ async function getLiveRoundProjections(
       .select("id, user_id, status, score_breakdown, captain_player_id, top_scorer_player_id, top_assist_player_id, fantasy_lineup_players(player_id, slot_role, player_profile_locked), fantasy_lineup_reserves(player_id, slot_role)")
       .eq("fantasy_round_id", activeRound.id),
     projectionInputs ? projectionInputs.then((input) => ({ data: input.players })) : liveReadClient.from("league_members")
-      .select("player_id, player_profile, primary_position, secondary_position, players!inner(id, member_category, is_selectable)")
+      .select("player_id, member_category, is_selectable, player_profile, primary_position, secondary_position, players!inner(id, member_category, is_selectable)")
       .eq("league_id", leagueId).eq("is_active", true),
   ]);
   // A prévia precisa usar as regras congeladas quando a rodada foi aberta.
@@ -3964,7 +3966,7 @@ export async function getSeasonPassDashboard(): Promise<SeasonPassDashboard> {
 
   const [{ data: fantasySeason, error: seasonError }, { data: player }] = await Promise.all([
     account.client.from("fantasy_seasons").select("id").eq("season_id", season.id).maybeSingle(),
-    account.client.from("players").select("name, avatar_url, member_category").eq("id", account.profile.player_id).maybeSingle(),
+    account.client.from("league_members").select("member_category, players(name,avatar_url)").eq("league_id", league.id).eq("player_id", account.profile.player_id).maybeSingle().then(({ data, error }: any) => ({ data: data ? { ...(Array.isArray(data.players) ? data.players[0] : data.players), member_category: data.member_category } : null, error })),
   ]);
   if (seasonError || !fantasySeason) return empty;
 

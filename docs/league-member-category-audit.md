@@ -1,6 +1,6 @@
 # Categoria por pelada — auditoria de 7/12/2026
 
-Estado: mudança ainda não implementada. A migration 390 apenas remove o bloqueio de criação para contas da comunidade.
+Estado: implementada na migration 391 e nos caminhos de leitura e gravação da aplicação. A migration 390 remove o bloqueio de criação para contas da comunidade.
 
 ## Situação confirmada
 
@@ -17,7 +17,7 @@ A consulta de pg_proc em homologação encontrou 61 funções públicas que leem
 - Rever classificação, Cartola, cartas, passe da temporada, conquistas e perfil rápido. Há consultas diretas a players além das consultas ao catálogo.
 - Preservar nomes, fotos, conta e histórico por identidade global; categoria de vínculo não deve atualizar outros grupos.
 
-## Critérios de aceitação ainda pendentes
+## Critérios de aceitação
 
 1. Mesmo perfil oficial em A e torcedor em B, sem duplicar conta.
 2. Alterar B não modifica A, seu histórico nem suas avaliações.
@@ -28,5 +28,7 @@ A consulta de pg_proc em homologação encontrou 61 funções públicas que leem
 7. Ranking, cartas e Cartola usam o vínculo correto.
 
 ## Verificação concluída
+
+`supabase/tests/league_member_categories.sql`: teste com papel authenticated e rollback. Verifica categoria independente em duas peladas, restauração para jogador, preservação da identidade global e bloqueio de convocação e avaliação por estrelas no grupo onde o perfil é torcedor.
 
 `supabase/tests/community_league_creator.sql`: execução transacional em homologação. Criou dois torneios distintos para uma conta torcedora, verificou os dois vínculos de ADM, preservou a categoria global e rejeitou criação sem autenticação. ROLLBACK desfez todos os dados de teste.

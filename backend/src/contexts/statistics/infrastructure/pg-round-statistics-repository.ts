@@ -96,7 +96,7 @@ async function loadCalculationContext(
        FROM public.match_goalkeeper_stints WHERE match_id = ANY($1::uuid[])`, [matchIds],
     ) : Promise.resolve(empty),
     playerIds.length ? client.query<any>(
-      `SELECT player.id, player.name, player.avatar_url, player.member_category, player.is_selectable,
+      `SELECT player.id, player.name, player.avatar_url, membership.member_category, membership.is_selectable,
               membership.player_profile, membership.overall_traits,
               membership.primary_position, membership.secondary_position
        FROM public.league_members membership

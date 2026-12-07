@@ -440,7 +440,7 @@ export function PlayerForm({
             <option value="wag">WAG</option>
             <option value="supporter">Torcedor</option>
           </select>
-          <p className="text-pretty text-[10px] leading-4 text-muted">O ADM cria convidados, WAGs e torcedores. Novos jogadores oficiais criam o próprio perfil ao entrar com a conta pessoal; convidados existentes podem ser promovidos pelo ADM.</p>
+          <p className="text-pretty text-[10px] leading-4 text-muted">A categoria vale somente para esta pelada ou torneio. O ADM pode alterar a categoria de um perfil existente sem afetar os outros grupos.</p>
           <p className="text-[10px] text-muted">WAGs e torcedores aparecem no Elenco, mas nunca entram em convocações, sorteios ou partidas. Se já houver estatísticas, elas serão preservadas e ficarão ocultas.</p>
           {memberCategory === "guest" && <p className="rounded-xl border border-accent/20 bg-accent/5 px-4 py-3 text-[11px] leading-4 text-muted">Convidados permanecem ativos no elenco e disponíveis para futuras rodadas.</p>}
           {player?.member_category === "guest" && memberCategory === "player" && <p className="rounded-xl border border-accent/25 bg-accent/5 px-4 py-3 text-[11px] leading-4 text-accent">Ao salvar, este convidado se tornará jogador oficial sem perder partidas, gols ou demais estatísticas.</p>}

@@ -53,7 +53,7 @@ export const playerCatalogProjection = `
          player.player_profile, player.initial_player_profile,
          player.profile_decision_source, player.profile_source_round_id,
          player.overall_traits, player.overall_seed_mode,
-         player.is_goalkeeper, player.member_category, player.is_selectable,
+         player.is_goalkeeper, member.member_category, member.is_selectable,
          player.show_fitness_stats, player.registration_source, player.profile_scope,
          player.created_by_user_id, player.created_at,
          member.player_profile AS league_player_profile,

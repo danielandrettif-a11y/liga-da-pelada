@@ -48,8 +48,10 @@ describe("pgPlayerProfileRepository", () => {
     await pgPlayerProfileRepository(poolWith(query)).saveProfile(
       leagueId, { ...command, memberCategory: "player" }, false, actor,
     );
+    const memberUpdate = query.mock.calls.find(([sql]) => String(sql).includes("UPDATE public.league_members"));
+    expect(memberUpdate?.[1]).toEqual(expect.arrayContaining([leagueId, playerId, "player"]));
     const playerUpdate = query.mock.calls.find(([sql]) => String(sql).includes("UPDATE public.players"));
-    expect(playerUpdate?.[1]).toEqual(expect.arrayContaining([playerId, "player"]));
+    expect(playerUpdate?.[0]).not.toContain("member_category");
     expect(query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO public.players"))).toBe(false);
   });
 

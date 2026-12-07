@@ -70,8 +70,8 @@ describe("player profile domain", () => {
   it("promotes an existing guest in place without opening community categories", () => {
     expect(canLeagueAdminAssignOfficialCategory("guest")).toBe(true);
     expect(canLeagueAdminAssignOfficialCategory("player")).toBe(true);
-    expect(canLeagueAdminAssignOfficialCategory("wag")).toBe(false);
-    expect(canLeagueAdminAssignOfficialCategory("supporter")).toBe(false);
+    expect(canLeagueAdminAssignOfficialCategory("wag")).toBe(true);
+    expect(canLeagueAdminAssignOfficialCategory("supporter")).toBe(true);
 
     const input = parsePlayerProfileForm({
       name: "Convidado promovido", member_category: "player",
@@ -87,12 +87,12 @@ describe("player profile domain", () => {
     });
 
     for (const currentCategory of ["wag", "supporter"] as const) {
-      expect(() => resolvePlayerProfileCommand("same-player-id", input, {
+      expect(resolvePlayerProfileCommand("same-player-id", input, {
         isLeagueAdmin: true, isOwner: false, current: {
           profileBio: null, avatarUrl: null, avatarAlternateUrl: null, memberCategory: currentCategory,
           isSelectable: false, playerProfile: null, overallTraits: [], isGoalkeeper: false,
         },
-      }, null, null)).toThrow("criar o próprio perfil");
+      }, null, null)).toMatchObject({ memberCategory: "player", isSelectable: true });
     }
   });
 });

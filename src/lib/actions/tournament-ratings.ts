@@ -1,5 +1,7 @@
 "use server";
 
+import { playerInMembership } from "@/lib/member-player";
+
 import { revalidatePath } from "next/cache";
 import { getCurrentAccount } from "@/lib/auth";
 import { getSelectedLeague } from "@/lib/league-context";
@@ -32,12 +34,12 @@ export async function drawTournamentPlayers(playerIds: string[], teamCount: numb
     return { success: false, error: "Lista de jogadores ou número de times inválido." };
   }
   const { data: members, error: memberError } = await account.client.from("league_members")
-    .select("player_id, players!inner(id, is_selectable, member_category)")
+    .select("player_id, is_selectable, member_category, players!inner(id)")
     .eq("league_id", league.id).eq("is_active", true).in("player_id", playerIds);
   if (memberError) return { success: false, error: memberError.message };
   const eligible = new Set((members || []).filter((member: any) => {
-    const player = Array.isArray(member.players) ? member.players[0] : member.players;
-    return player?.is_selectable && ["player", "guest"].includes(player.member_category);
+    const player = playerInMembership(member);
+    return player && member.is_selectable && ["player", "guest"].includes(member.member_category);
   }).map((member: any) => member.player_id));
   if (playerIds.some((id) => !eligible.has(id))) return { success: false, error: "Há jogadores indisponíveis nesta pelada." };
   try {

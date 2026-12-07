@@ -97,8 +97,8 @@ export function pgRosterRegistrationRepository(pool: Pool): RosterRegistrationRe
       const result = await client.query<PlayerCatalogRow>(
         `${playerCatalogProjection}
           WHERE member.league_id = $1::uuid AND member.is_active
-            AND player.id <> $2::uuid AND player.is_selectable
-            AND player.member_category IN ('player', 'guest')
+            AND player.id <> $2::uuid AND member.is_selectable
+            AND member.member_category IN ('player', 'guest')
             AND EXISTS (
               SELECT 1 FROM public.league_members target
                WHERE target.league_id = $1::uuid AND target.player_id = $2::uuid AND target.is_active
