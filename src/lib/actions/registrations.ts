@@ -186,19 +186,16 @@ export async function getRegisteredMergeCandidates(guestId: string): Promise<Pla
   const rosterPlayerIds = await getSelectedRosterPlayerIds();
   if (!rosterPlayerIds.includes(guestId)) return [];
 
-  const { data, error } = await account.client
-    .from("players")
-    .select("*")
-    .neq("id", guestId)
-    .in("id", rosterPlayerIds)
-    .eq("is_selectable", true)
-    .in("member_category", ["player", "guest"])
-    .order("name");
-  if (error) {
-    console.error("Erro ao buscar candidatos para uniao:", error);
-    return [];
-  }
-  return data as Player[];
+  const { data, error } = await account.client.from("league_members")
+    .select("member_category,is_selectable,players(*)")
+    .eq("league_id", league.id).eq("is_active", true)
+    .in("player_id", rosterPlayerIds).neq("player_id", guestId)
+    .eq("is_selectable", true).in("member_category", ["player", "guest"]);
+  if (error) return [];
+  return (data || []).flatMap((member: any) => {
+    const player = Array.isArray(member.players) ? member.players[0] : member.players;
+    return player ? [{ ...player, member_category: member.member_category, is_selectable: member.is_selectable }] : [];
+  }).sort((a: Player,b: Player) => a.name.localeCompare(b.name, "pt-BR"));
 }
 
 export async function mergeGuestWithRegistered(guestId: string, registeredId: string) {

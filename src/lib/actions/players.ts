@@ -564,6 +564,7 @@ export async function getPlayerAwardSeasons(playerId: string) {
   }
 
   const seasonsById = new Map((seasonsResult.data || []).map((season) => [season.id, season]));
+  const awardRoster = new Map((await getPlayers()).map((player) => [player.id, player]));
   const awardSeasons = buildAwardSeasonsByPlayer(
     rounds.flatMap((round) => {
       const season = seasonsById.get(round.season_id);
@@ -579,7 +580,7 @@ export async function getPlayerAwardSeasons(playerId: string) {
     }),
     (stats || []).map((stat: any) => ({
       ...stat,
-      player: Array.isArray(stat.player) ? stat.player[0] || null : stat.player,
+      player: awardRoster.get(stat.player_id) || (Array.isArray(stat.player) ? stat.player[0] || null : stat.player),
     })),
   );
 

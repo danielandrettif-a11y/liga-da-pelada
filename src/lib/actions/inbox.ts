@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { cache } from "react";
 import { getCurrentAccount } from "@/lib/auth";
+import { getPlayers } from "./players";
 import { getActiveLeague } from "./rounds";
 import { getActiveSeason } from "./seasons";
 import { buildAwardSeasonsByPlayer } from "../awards";
@@ -207,6 +208,7 @@ export async function getMyInboxNotifications(): Promise<InboxNotification[]> {
           .from("player_round_stats")
           .select("round_id, player_id, goals, assists, games, defensive_clean_games, defensive_one_goal_games, team_goals_conceded, player:player_id(player_profile, member_category, is_selectable)")
           .in("round_id", awardRounds.map((round) => round.id));
+        const awardRoster = new Map((await getPlayers()).map((player) => [player.id, player]));
         const playerAwards = buildAwardSeasonsByPlayer(
           awardRounds.map((round) => ({
             id: round.id,
@@ -219,7 +221,7 @@ export async function getMyInboxNotifications(): Promise<InboxNotification[]> {
           })),
           (awardStats || []).map((stat: any) => ({
             ...stat,
-            player: Array.isArray(stat.player) ? stat.player[0] || null : stat.player,
+            player: awardRoster.get(stat.player_id) || (Array.isArray(stat.player) ? stat.player[0] || null : stat.player),
           })),
         ).get(account.profile.player_id)?.flatMap((item) => item.awards) || [];
         const awardCopy = {
