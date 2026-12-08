@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { CalendarDays, Check, ChevronDown, Plus, Search, Trophy, Users } from "@/components/icons";
+import { TournamentMinutesInput } from "@/components/TournamentMinutesInput";
 import { createTournament } from "@/lib/actions/tournaments";
 import { setTournamentRating } from "@/lib/actions/tournament-ratings";
 import { importGuestRosterNames } from "@/app/admin/importar-lista/actions";
@@ -26,7 +27,7 @@ export function TournamentSetup({ players, ratings, callups, initialCallup, init
   const [callupId, setCallupId] = useState(initial?.id || "");
   const [date, setDate] = useState(initial?.date || initialDate || new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }));
   const [teamCount, setTeamCount] = useState(initial?.teamCount || 3);
-  const [duration, setDuration] = useState(initialDuration);
+  const [duration, setDuration] = useState(String(initialDuration));
   const [goals, setGoals] = useState(initialGoals);
   const [teamSize, setTeamSize] = useState(initial?.teamSize || 5);
   const [selected, setSelected] = useState<string[]>([]);
@@ -111,7 +112,7 @@ export function TournamentSetup({ players, ratings, callups, initialCallup, init
     const requestId = request.current;
     startTransition(async () => {
       try {
-        const result = await createTournament({ playerIds: presentIds, teamCount, teamSize, date, duration, goals, requestId, callupId: callupId || null });
+        const result = await createTournament({ playerIds: presentIds, teamCount, teamSize, date, duration: Number(duration), goals, requestId, callupId: callupId || null });
         if (result.roundId) router.replace(`/rodadas/${result.roundId}`);
         else setError(result.error || "Não foi possível criar o torneio.");
       } catch {
@@ -122,42 +123,40 @@ export function TournamentSetup({ players, ratings, callups, initialCallup, init
 
   return (
     <form className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]" onSubmit={submit}>
-      <fieldset disabled={pending} className="min-w-0 space-y-4 rounded-2xl border border-border bg-surface p-4">
+      <fieldset disabled={pending} className="min-w-0 space-y-4 overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
         <legend className="sr-only">Formato do torneio</legend>
         <div className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent"><CalendarDays className="size-5" /></span>
-          <h2 className="text-base font-black">Formato</h2>
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent"><CalendarDays className="size-5" /></span>
+          <div><p className="text-[10px] font-black uppercase tracking-[.15em] text-accent">Preparação</p><h2 className="mt-0.5 text-base font-black">Formato do torneio</h2></div>
         </div>
-        <label className="block min-w-0 text-sm font-bold text-muted">
-          Data
-          <input type="date" required disabled={Boolean(source || initialDate)} value={date} onChange={(event) => setDate(event.target.value)}
-            className={`${fieldClass} block [color-scheme:dark] disabled:opacity-75`} />
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="min-w-0 text-sm font-bold text-muted">
-            Times
-            <select value={teamCount} onChange={(event) => setTeamCount(Number(event.target.value))} className={fieldClass}>
-              {[2, 3, 4, 5, 6].map((count) => <option key={count} value={count}>{count}</option>)}
-            </select>
-          </label>
-          <label className="min-w-0 text-sm font-bold text-muted">
-            Jogadores por time
-            <select value={teamSize} onChange={(event) => setTeamSize(Number(event.target.value))} className={fieldClass}>
-              {[5, 6, 7, 8, 9, 10].map((size) => <option key={size} value={size}>{size}</option>)}
-            </select>
-          </label>
+        <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-background/60 p-3">
+          <label htmlFor="tournament-date" className="block text-xs font-bold text-muted">Data do torneio</label>
+          <div className="mt-1 min-w-0 overflow-hidden">
+            <input id="tournament-date" type="date" required disabled={Boolean(source || initialDate)} value={date} onChange={(event) => setDate(event.target.value)}
+              className="block h-11 w-full min-w-0 max-w-full appearance-none box-border rounded-lg border border-border bg-background px-3 text-base font-bold text-foreground [color-scheme:dark] disabled:opacity-80" />
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="min-w-0 text-sm font-bold text-muted">Tempo (minutos)
-            <input type="number" min={1} max={90} required value={duration} onChange={(event) => setDuration(Number(event.target.value))} className={fieldClass} />
-          </label>
-          <label className="min-w-0 text-sm font-bold text-muted">Gols para vencer
-            <select value={goals} onChange={(event) => setGoals(Number(event.target.value))} className={fieldClass}>
-              <option value={0}>Sem limite</option>{Array.from({ length: 20 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
-            </select>
-          </label>
+        <div className="rounded-xl border border-accent/15 bg-accent/[.035] p-3">
+          <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-xs font-black uppercase tracking-wide text-accent">Times e jogadores</h3><span className="rounded-md bg-accent/10 px-2 py-1 text-[10px] font-bold text-accent">Até {capacity} vagas</span></div>
+          <div className="grid min-w-0 grid-cols-2 gap-3">
+            <label className="block min-w-0 text-xs font-bold text-muted">Times
+              <span className="relative mt-1.5 block"><select value={teamCount} onChange={(event) => setTeamCount(Number(event.target.value))} className="h-12 w-full min-w-0 appearance-none rounded-xl border border-border bg-background pl-3 pr-8 text-base font-black text-foreground focus-visible:border-accent focus-visible:outline-none">{[2, 3, 4, 5, 6].map((count) => <option key={count} value={count}>{count} times</option>)}</select><ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-accent" /></span>
+            </label>
+            <label className="block min-w-0 text-xs font-bold text-muted">Jogadores por time
+              <span className="relative mt-1.5 block"><select value={teamSize} onChange={(event) => setTeamSize(Number(event.target.value))} className="h-12 w-full min-w-0 appearance-none rounded-xl border border-border bg-background pl-3 pr-8 text-base font-black text-foreground focus-visible:border-accent focus-visible:outline-none">{[5, 6, 7, 8, 9, 10].map((size) => <option key={size} value={size}>{size} jogadores</option>)}</select><ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-accent" /></span>
+            </label>
+          </div>
         </div>
-        <p className="text-xs text-muted">Você pode alterar essas regras depois nas configurações.</p>
+        <div className="rounded-xl border border-border bg-background/40 p-3">
+          <h3 className="mb-3 text-xs font-black uppercase tracking-wide text-foreground">Regras das partidas</h3>
+          <div className="grid min-w-0 grid-cols-2 gap-3">
+            <div className="min-w-0"><span className="mb-1.5 block text-xs font-bold text-muted">Tempo</span><TournamentMinutesInput value={duration} onChange={setDuration} /></div>
+            <label className="block min-w-0 text-xs font-bold text-muted">Gols para vencer
+              <span className="relative mt-1.5 block"><select value={goals} onChange={(event) => setGoals(Number(event.target.value))} className="h-12 w-full min-w-0 appearance-none rounded-xl border border-border bg-background pl-3 pr-8 text-base font-black text-foreground focus-visible:border-accent focus-visible:outline-none"><option value={0}>Sem limite</option>{Array.from({ length: 20 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1} {i === 0 ? "gol" : "gols"}</option>)}</select><ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-accent" /></span>
+            </label>
+          </div>
+          <p className="mt-3 text-[11px] leading-relaxed text-muted">Você pode ajustar essas regras depois, nas configurações.</p>
+        </div>
         {callups.length > 0 ? (
           <label className="block text-sm font-bold text-muted">
             Lista de jogadores
