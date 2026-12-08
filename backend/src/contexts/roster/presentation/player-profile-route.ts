@@ -47,7 +47,9 @@ async function parseMultipart(request: FastifyRequest) {
       if ((active && activeAvatar) || (alternate && alternateAvatar)) {
         throw new InvalidPlayerManagementError("Arquivo de foto duplicado.");
       }
-      const asset = { contentType: part.mimetype, bytes: await part.toBuffer() };
+      const bytes = await part.toBuffer();
+      if (!part.filename && bytes.length === 0) continue;
+      const asset = { contentType: part.mimetype, bytes };
       if (active) activeAvatar = asset;
       else alternateAvatar = asset;
     } else {
