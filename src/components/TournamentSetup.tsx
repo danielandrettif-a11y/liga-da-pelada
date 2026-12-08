@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { CalendarDays, Check, ChevronDown, Plus, Search, Trophy, Users } from "@/components/icons";
+import { TournamentManualBuilder } from "@/components/TournamentManualBuilder";
 import { TournamentMinutesInput } from "@/components/TournamentMinutesInput";
 import { createTournament, startTournamentDraft } from "@/lib/actions/tournaments";
 import { setTournamentRating } from "@/lib/actions/tournament-ratings";
@@ -14,7 +15,7 @@ type Callup = { id: string; date: string; ids: string[]; teamCount: number; team
 const fieldClass = "mt-2 min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-base text-foreground focus-visible:border-accent focus-visible:outline-none";
 
 export function TournamentSetup({ players, ratings, callups, initialCallup, initialDate, initialDuration, initialGoals }: {
-  players: { id: string; name: string; is_competitive_profile_complete?: boolean }[];
+  players: { id: string; name: string; avatar_url?: string | null; is_competitive_profile_complete?: boolean }[];
   ratings: Record<string, number>;
   callups: Callup[];
   initialCallup: string;
@@ -289,11 +290,7 @@ export function TournamentSetup({ players, ratings, callups, initialCallup, init
           {captainMode ? <div className="mt-4 space-y-3"><p className="text-xs text-muted">Escolha um capitão com conta e perfil completo para cada time. Cada capitão escolherá os jogadores pela própria conta.</p>
             {Array.from({length:teamCount}, (_, index) => <label key={index} className="block text-sm font-bold">Capitão do time {index+1}<select value={captains[index] || ""} onChange={event => setCaptains(current => { const next=[...current]; next[index]=event.target.value; return next; })} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background p-2 text-sm"><option value="">Escolher capitão</option>{roster.filter(p => presentIds.includes(p.id) && p.is_competitive_profile_complete).map(p => <option key={p.id} value={p.id} disabled={captains.some((id,i) => id === p.id && i !== index)}>{p.name}</option>)}</select></label>)}
             <button type="button" disabled={pending} onClick={startDraft} className="min-h-12 w-full rounded-xl bg-accent font-black text-background disabled:opacity-50">{pending ? "Iniciando…" : "Iniciar draft"}</button><button type="button" onClick={() => {setCaptainMode(false);setError("");}} className="w-full p-2 text-sm font-bold text-accent">Voltar às opções</button>
-          </div> : manualMode ? <div className="mt-4 space-y-3"><p className="text-xs text-muted">Escolha o time de cada presente. Cada equipe deve ter entre {teamSize - 1} e {teamSize} jogadores.</p>
-            <div className="flex flex-wrap gap-2">{Array.from({length:teamCount}, (_, index) => <span key={index} className="rounded-lg bg-background p-2 text-xs font-bold">Time {index + 1} · {presentIds.filter(id => assignments[id] === index).length}</span>)}</div>
-            <div className="divide-y divide-border">{roster.filter(player => presentIds.includes(player.id)).map(player => <label key={player.id} className="flex items-center gap-2 py-2 text-sm font-bold"><span className="min-w-0 flex-1 break-words">{player.name}</span><select aria-label={`Time de ${player.name}`} value={assignments[player.id] ?? ""} onChange={event => setAssignments(current => ({...current, [player.id]: Number(event.target.value)}))} className="max-w-[48%] rounded-lg border border-border bg-background p-2 text-sm"><option value="" disabled>Escolher</option>{Array.from({length:teamCount}, (_, index) => <option key={index} value={index}>Time {index + 1}</option>)}</select></label>)}</div>
-            <button type="button" disabled={pending} onClick={() => formTeams("manual")} className="min-h-12 w-full rounded-xl bg-accent font-black text-background disabled:opacity-50">{pending ? "Criando…" : "Confirmar times"}</button><button type="button" onClick={() => {setManualMode(false);setError("");}} className="w-full p-2 text-sm font-bold text-accent">Voltar às opções</button>
-          </div> : <div className="mt-4 space-y-2">
+          </div> : manualMode ? <TournamentManualBuilder players={roster.filter((player) => presentIds.includes(player.id))} teamCount={teamCount} teamSize={teamSize} assignments={assignments} onChange={setAssignments} pending={pending} onConfirm={() => formTeams("manual")} onBack={() => { setManualMode(false); setError(""); }} /> : <div className="mt-4 space-y-2">
             <button type="button" disabled={Boolean(missing || pending)} onClick={() => formTeams("balanced")} className="w-full rounded-xl border border-border bg-background p-3 text-left disabled:opacity-45"><span className="block text-sm font-black">⭐ Sorteio equilibrado</span><span className="mt-1 block text-xs text-muted">{missing ? `Faltam estrelas para ${missing} ${missing === 1 ? "jogador" : "jogadores"}.` : "Distribui as estrelas entre os times."}</span></button>
             <button type="button" disabled={pending} onClick={() => formTeams("random")} className="w-full rounded-xl border border-border bg-background p-3 text-left"><span className="block text-sm font-black">🎲 Sorteio aleatório</span><span className="mt-1 block text-xs text-muted">Divide os jogadores sem precisar de estrelas.</span></button>
             <button type="button" disabled={pending} onClick={() => {setCaptainMode(true);setError("");}} className="w-full rounded-xl border border-border bg-background p-3 text-left"><span className="block text-sm font-black">👑 Draft</span><span className="mt-1 block text-xs text-muted">Capitães escolhem jogadores.</span></button>
