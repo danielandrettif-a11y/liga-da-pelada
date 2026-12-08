@@ -43,6 +43,7 @@ import { RoundSetupSteps } from "./RoundSetupSteps";
 
 export function RoundCreator({
   allPlayers,
+  playerCosmetics = {},
   stadiums = [],
   initialDate,
   initialPlayerIds = [],
@@ -758,6 +759,8 @@ export function RoundCreator({
                     <PlayerAvatar
                       name={player.name}
                       avatarUrl={player.avatar_url}
+                      frameKey={playerCosmetics[player.id]?.frameKey}
+                      auraKey={playerCosmetics[player.id]?.auraKey}
                       className={`w-10 h-10 rounded-full text-xs font-bold transition-colors flex-shrink-0 ${
                         isSelected
                           ? "bg-accent text-background ring-2 ring-accent"

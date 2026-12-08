@@ -6,6 +6,7 @@ export type DrawTeam = { id: string; name: string; color: string; crestUrl: stri
 
 export type RoundCreatorProps = {
   allPlayers: DrawPlayer[];
+  playerCosmetics?: Record<string, { frameKey: string | null; auraKey: string | null }>;
   stadiums?: Stadium[];
   initialDate?: string;
   initialPlayerIds?: string[];

@@ -357,6 +357,9 @@ describe("roster HTTP routes", () => {
     const payload = Buffer.from(
       `--${boundary}\r\nContent-Disposition: form-data; name="name"\r\n\r\nConvidado\r\n`
       + `--${boundary}\r\nContent-Disposition: form-data; name="member_category"\r\n\r\nguest\r\n`
+      + `--${boundary}\r\nContent-Disposition: form-data; name="speed_rating"\r\n\r\n3\r\n`
+      + `--${boundary}\r\nContent-Disposition: form-data; name="overall_trait_primary"\r\n\r\non\r\n`
+      + `--${boundary}\r\nContent-Disposition: form-data; name="overall_trait_secondary"\r\n\r\non\r\n`
       + `--${boundary}--\r\n`,
     );
     const headers = {
