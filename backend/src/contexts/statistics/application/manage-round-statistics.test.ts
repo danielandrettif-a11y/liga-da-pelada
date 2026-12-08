@@ -21,6 +21,14 @@ describe("ManageRoundStatisticsUseCase", () => {
     expect(repo.recalculateRoundStats).toHaveBeenCalledWith(actor, leagueId, roundId);
   });
 
+  it("recalculates rounds for the existing official league UUID", async () => {
+    const repo = repository();
+    const officialLeague = "b0000000-0000-0000-0000-000000000001";
+    await expect(new ManageRoundStatisticsUseCase(repo).calculateRoundStats(actor, officialLeague, roundId))
+      .resolves.toEqual({ success: true });
+    expect(repo.recalculateRoundStats).toHaveBeenCalledWith(actor, officialLeague, roundId);
+  });
+
   it("rejects malformed league and round identifiers before persistence", async () => {
     const repo = repository();
     await expect(new ManageRoundStatisticsUseCase(repo).calculateRoundStats(actor, "bad", roundId))
