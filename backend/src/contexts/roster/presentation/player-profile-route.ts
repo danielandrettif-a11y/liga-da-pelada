@@ -29,6 +29,7 @@ function sendFailure(error: unknown, request: FastifyRequest, reply: FastifyRepl
 
 const allowedFields = new Set([
   "name", "nickname", "profile_bio", "player_profile", "overall_traits", "member_category",
+  "speed_rating", "overall_trait_primary", "overall_trait_secondary",
   "is_selectable", "remove_active_avatar", "remove_avatar", "remove_alternate_avatar", "use_alternate_avatar",
 ]);
 

@@ -6,6 +6,7 @@ import { getActiveCallups } from "@/lib/actions/callups";
 import { getLeagueConfig } from "@/lib/actions/league";
 import { getAdminRoundPrelist, getNextTeamPresetOffset } from "@/lib/actions/rounds";
 import { getStadiums } from "@/lib/actions/stadiums";
+import { getAllPlayersEquippedCosmeticsMap } from "@/lib/actions/cosmetics";
 import { getSelectedLeague } from "@/lib/league-context";
 
 export const revalidate = 0;
@@ -14,7 +15,7 @@ export default async function NovaRodadaPage({ searchParams }: PageProps<"/admin
   const params = await searchParams;
   const requestedType = params.type === "friendly" ? "friendly" : "official";
   const requestedRoundId = typeof params.round === "string" ? params.round : null;
-  const [allPlayers, activeCallups, leagueConfig, officialPresetOffset, friendlyPresetOffset, prelist, stadiums, selectedLeague] = await Promise.all([
+  const [allPlayers, activeCallups, leagueConfig, officialPresetOffset, friendlyPresetOffset, prelist, stadiums, selectedLeague, cosmetics] = await Promise.all([
     getPlayersWithStats("official", true),
     getActiveCallups(),
     getLeagueConfig(),
@@ -23,6 +24,7 @@ export default async function NovaRodadaPage({ searchParams }: PageProps<"/admin
     requestedRoundId ? getAdminRoundPrelist(requestedRoundId) : Promise.resolve(null),
     getStadiums(),
     getSelectedLeague(),
+    getAllPlayersEquippedCosmeticsMap().catch(() => new Map()),
   ]);
   const players = selectedLeague?.featureTier === "quick"
     ? allPlayers.filter((player) => player.member_category === "guest")
@@ -71,6 +73,7 @@ export default async function NovaRodadaPage({ searchParams }: PageProps<"/admin
 
       <RoundCreator
         allPlayers={players}
+        playerCosmetics={Object.fromEntries(cosmetics)}
         stadiums={stadiums}
         initialDate={prelist?.date || callup?.date}
         initialTime={prelist?.start_time || callup?.start_time || "08:00"}
