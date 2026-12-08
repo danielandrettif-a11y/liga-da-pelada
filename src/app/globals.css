@@ -1495,3 +1495,10 @@ textarea {
     animation: none !important;
   }
 }
+
+/* Small celebratory sparks stay behind the final action and never block taps. */
+.tournament-final-spark { position:absolute; top:-1.2rem; z-index:0; color:#ffe79a; font-size:1.5rem; pointer-events:none; animation:tournament-spark 1.8s ease-in-out infinite; }
+.tournament-final-spark--left { left:12%; }
+.tournament-final-spark--right { right:12%; animation-delay:.6s; }
+@keyframes tournament-spark { 0%,100% { opacity:.3; transform:translateY(8px) scale(.7) rotate(0); } 50% { opacity:1; transform:translateY(-8px) scale(1.25) rotate(30deg); } }
+@media (prefers-reduced-motion:reduce) { .tournament-final-spark { animation:none; } }

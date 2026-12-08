@@ -47,6 +47,18 @@ export function TournamentDashboard({ round, tournament, canManage }: {
 
   return <main className="mx-auto max-w-4xl space-y-5 pb-6">
     <Link href="/lobby" className="inline-flex min-h-10 items-center gap-2 text-sm font-bold text-accent"><ArrowLeft className="h-4 w-4" /> Lobby</Link>
+    {finalists && <section className="relative isolate overflow-hidden rounded-3xl border border-[#e3c86a]/45 bg-[radial-gradient(ellipse_at_top,#51451c_0%,#162416_48%,#07120c_100%)] px-4 py-6 text-center shadow-[0_15px_45px_rgba(0,0,0,.35)]">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#fff0ac] to-transparent" />
+      {[false, true].map((right) => <svg key={String(right)} aria-hidden="true" viewBox="0 0 110 100" className={`pointer-events-none absolute top-16 w-20 text-[#eed98d]/20 sm:w-32 ${right ? "right-0 scale-x-[-1]" : "left-0"}`} fill="none" stroke="currentColor" strokeWidth="1.2"><path d="M5 91V18L86 7v77M5 18l22 12 59-23M27 30v58M5 91l22-3 59-4M5 38l81-11M5 57l81-10M5 75l81-9M22 16v73M43 13v73M64 10v75" /></svg>)}
+      <div className="relative"><span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl border border-[#f2d572]/40 bg-[#e5c65f]/15 text-[#f5d775] shadow-[0_0_24px_#e4c65e33]"><Trophy className="h-6 w-6" /></span>
+        <p className="mt-3 text-[10px] font-black uppercase tracking-[.3em] text-[#e9d78f]">O grande momento</p><h2 className="font-athletic mt-1 text-4xl font-black uppercase tracking-wide text-white sm:text-5xl">Grande final</h2>
+        <div className="mx-auto mt-4 grid max-w-lg grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2"><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-[#d4c890]">1º colocado</p><p className="mt-1 break-words text-sm font-black text-white sm:text-lg">{teamName(finalists[0])}</p></div><span className="text-2xl font-black text-[#e9d78f]">×</span><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-[#d4c890]">2º colocado</p><p className="mt-1 break-words text-sm font-black text-white sm:text-lg">{teamName(finalists[1])}</p></div></div>
+        {winner && <p className="mt-4 text-sm font-black text-[#f7dc7b]">🏆 Campeão · {winner}</p>}
+        {final?.finished && !winner && <p className="mt-4 text-sm font-bold text-warning">Final empatada · campeão pendente</p>}
+        {(final || (canManage && !openMatch)) && <div className="tournament-final-action relative mx-auto mt-6 max-w-sm"><span aria-hidden="true" className="tournament-final-spark tournament-final-spark--left">✦</span><span aria-hidden="true" className="tournament-final-spark tournament-final-spark--right">✧</span><Link href={final ? `/partidas/${final.id}` : `/rodadas/${round.id}/final`} className="relative block rounded-xl bg-gradient-to-r from-[#b8ef00] via-accent to-[#f2e86e] px-4 py-4 text-sm font-black text-background shadow-[0_0_28px_#cdff0060] transition-transform hover:scale-[1.02]">{final ? `${final.finished ? "Ver resultado" : "Final em andamento"} · ${final.scoreA} × ${final.scoreB}` : "Preparar final"}</Link></div>}
+      </div>
+    </section>}
+    {complete && !finalists && !openMatch && canManage && <section className="rounded-3xl border border-[#e3c86a]/40 bg-gradient-to-br from-[#302a15] via-surface to-surface p-5 shadow-lg"><p className="text-[10px] font-black uppercase tracking-[.2em] text-[#e9d78f]">Todos contra todos concluído</p><h2 className="mt-2 text-xl font-black text-white">O que vem agora?</h2><p className="mt-1 text-sm text-muted">Prepare a final com os dois primeiros ou continue com jogos extras.</p><div className="mt-4 grid gap-2 sm:grid-cols-2"><TournamentFinalButton roundId={round.id} openFinal={openTournamentFinal.bind(null, round.id)} /><Link href={`/rodadas/${round.id}/nova-partida`} className="rounded-xl border border-accent/35 px-4 py-3 text-center text-sm font-bold text-accent">Preparar jogo extra</Link></div></section>}
     <header className="relative overflow-hidden rounded-3xl border border-accent/25 bg-gradient-to-br from-accent/15 via-surface to-background p-5">
       <div className="relative flex items-center gap-3">
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent text-background"><Trophy className="h-6 w-6" /></span>
@@ -59,7 +71,7 @@ export function TournamentDashboard({ round, tournament, canManage }: {
       {final?.finished && !winner && <p className="mt-4 rounded-xl bg-warning/10 p-3 text-sm font-bold text-warning">Final empatada · campeão pendente</p>}
     </header>
 
-    {openMatch && <Link href={`/partidas/${openMatch.id}`} className="flex min-h-16 items-center gap-3 rounded-2xl border border-accent/40 bg-accent/10 p-4">
+    {openMatch && openMatch.phase !== "final" && <Link href={`/partidas/${openMatch.id}`} className="flex min-h-16 items-center gap-3 rounded-2xl border border-accent/40 bg-accent/10 p-4">
       <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-accent" />
       <span className="min-w-0 flex-1"><span className="block text-[10px] font-black uppercase text-accent">Partida em andamento</span><span className="block truncate text-sm font-bold">{teamName(openMatch.teamA)} {openMatch.scoreA} × {openMatch.scoreB} {teamName(openMatch.teamB)}</span></span>
       <ChevronRight className="h-5 w-5 text-accent" />
@@ -86,13 +98,6 @@ export function TournamentDashboard({ round, tournament, canManage }: {
     {canManage && !final?.finished && <TournamentPlayerSwap roundId={round.id} teams={round.teams} />}
     {canManage && !final?.finished && <RoundAvailabilityManager roundId={round.id} entries={round.round_players} canManage />}
 
-    {finalists && <section className="rounded-2xl border border-accent/30 bg-accent/5 p-4 space-y-3">
-      <h2 className="flex items-center gap-2 text-sm font-black uppercase"><Trophy className="h-4 w-4 text-accent" /> Final</h2>
-      <p className="text-sm font-bold">{teamName(finalists[0])} × {teamName(finalists[1])}</p>
-      {final ? <Link href={`/partidas/${final.id}`} className="block rounded-xl bg-surface p-3 text-sm font-bold text-accent">Ver partida · {final.scoreA} × {final.scoreB}</Link>
-        : canManage && !openMatch && <Link href={matchLink(finalists[0], finalists[1])} className="block rounded-xl bg-accent p-3 text-center text-sm font-black text-background">Preparar final</Link>}
-    </section>}
-
     <details open className="overflow-hidden rounded-2xl border border-border bg-surface">
       <summary className="flex cursor-pointer list-none items-center justify-between p-4"><div><h2 className="text-sm font-black uppercase">Confrontos</h2><p className="mt-1 text-xs text-muted">Todos contra todos · {completed}/{fixtures.length} · Placar e próximos jogos</p></div><ChevronRight className="h-5 w-5 text-accent" /></summary>
       <div className="divide-y divide-border">{fixtures.map(({ teamA, teamB }) => {
@@ -109,13 +114,9 @@ export function TournamentDashboard({ round, tournament, canManage }: {
       })}</div>
     </details>
 
-    {complete && <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
+    {complete && matches.some((match) => match.phase === "extra") && <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
       <h2 className="text-sm font-black uppercase">Jogos extras</h2>
       {matches.filter((match) => match.phase === "extra").map((match) => <Link key={match.id} href={`/partidas/${match.id}`} className="block rounded-xl bg-background p-3 text-sm font-bold text-accent">{teamName(match.teamA)} {match.scoreA} × {match.scoreB} {teamName(match.teamB)}</Link>)}
-      {canManage && !openMatch && !finalists && <div className="grid gap-2">
-        <Link href={`/rodadas/${round.id}/nova-partida`} className="rounded-xl border border-accent/35 px-4 py-3 text-center text-sm font-bold text-accent">Preparar jogo extra</Link>
-        <TournamentFinalButton openFinal={openTournamentFinal.bind(null, round.id)} />
-      </div>}
     </section>}
   </main>;
 }

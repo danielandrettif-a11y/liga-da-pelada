@@ -6,6 +6,7 @@ import { createMatch, findLiveMatchForTeams, getMatchRefereeOptions, setRoundTea
 import { Swords, ArrowLeft, ChevronRight, AlertTriangle, Check, ArrowLeftRight, Crown } from "@/components/icons";
 import Link from "next/link";
 import { TeamCrest } from "./TeamCrest";
+import { TeamMiniPitch } from "./TeamMiniPitch";
 import { TeamReferenceBadge } from "./TeamReferenceBadge";
 import { canTeamLendToMatch, pickFairSubstitute } from "@/lib/substitution-draw";
 import { buildStructuralLoans } from "@/lib/underfilled-rounds";
@@ -16,6 +17,7 @@ type MatchCreatorProps = {
   round: any;
   initialTeamIds?: [string, string];
   quickStart?: boolean;
+  finalPresentation?: boolean;
   embedded?: boolean;
   onCancel?: () => void;
   draftStorageKey?: string;
@@ -32,6 +34,7 @@ export function MatchCreator({
   round,
   initialTeamIds,
   quickStart = false,
+  finalPresentation = false,
   embedded = false,
   onCancel,
   draftStorageKey,
@@ -718,7 +721,7 @@ export function MatchCreator({
         </div>
       )}
       {/* Top bar */}
-      {!quickStart && !embedded && <div className="flex items-center gap-3">
+      {!quickStart && !embedded && !finalPresentation && <div className="flex items-center gap-3">
         <Link
           href={`/rodadas/${round.id}`}
           className="w-10 h-10 rounded-full bg-surface hover:bg-surface-hover flex items-center justify-center transition-colors"
@@ -733,7 +736,18 @@ export function MatchCreator({
         </div>
       </div>}
 
-      {!quickStart ? <div className="glass-card p-6 flex flex-col items-center gap-6 animate-fade-in-up">
+      {finalPresentation ? <div className="space-y-4">
+        <Link href={`/rodadas/${round.id}`} className="inline-flex items-center gap-2 text-sm font-bold text-accent"><ArrowLeft className="h-4 w-4" /> Voltar ao torneio</Link>
+        <section className="overflow-hidden rounded-3xl border border-[#d5ba60]/40 bg-gradient-to-b from-[#30270f] via-[#101c13] to-[#07120b] p-3 shadow-[0_12px_45px_rgba(0,0,0,.35)] sm:p-6">
+          <div className="text-center"><p className="text-[10px] font-black uppercase tracking-[.28em] text-[#e9d78f]">A decisão chegou</p><h1 className="font-athletic mt-1 text-4xl font-black uppercase text-white">Grande final</h1><p className="mt-1 text-xs text-[#c5c6a6]">Os dois melhores times, frente a frente</p></div>
+          <div className="relative mt-5 grid grid-cols-2 gap-2 sm:gap-4">
+            {[teamAId, teamBId].map((id, index) => { const team = teams.find((item: any) => item.id === id); return team ? <div key={id} className="min-w-0"><p className="mb-2 text-center text-[10px] font-black uppercase tracking-wider text-[#e9d78f]">{index === 0 ? "1º colocado" : "2º colocado"}</p><TeamMiniPitch team={team} index={index} /></div> : null; })}
+            <span aria-hidden="true" className="absolute left-1/2 top-1/2 z-10 grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[#e6ca70]/60 bg-[#10180e] text-xl font-black text-[#f9df83] shadow-[0_0_25px_#d4ae4b66]">×</span>
+          </div>
+        </section>
+        {error && <div role="alert" className="rounded-xl bg-danger/10 p-3 text-center text-xs font-semibold text-danger">{error}</div>}
+        <div className="grid gap-3 sm:grid-cols-2">{renderGoalkeeperChoice(teamAId, 0)}{renderGoalkeeperChoice(teamBId, 1)}</div>
+      </div> : !quickStart ? <div className="glass-card p-6 flex flex-col items-center gap-6 animate-fade-in-up">
         
         {error && (
           <div className="w-full p-3 rounded-lg bg-danger/10 text-danger text-xs font-semibold text-center">
@@ -1025,7 +1039,7 @@ export function MatchCreator({
         disabled={loading || !refereeReady || !teamAId || !teamBId || !goalkeeperByTeam[teamAId] || !goalkeeperByTeam[teamBId]}
         className="w-full bg-accent hover:bg-accent-light text-background font-bold py-4 rounded-xl transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-accent/20"
       >
-        {loading ? "Criando..." : creationUncertain ? "Tentar confirmar novamente" : quickStart ? "Iniciar próxima partida" : "Apita o Árbitro!"}
+        {loading ? "Criando..." : creationUncertain ? "Tentar confirmar novamente" : finalPresentation ? "Começar a grande final" : quickStart ? "Iniciar próxima partida" : "Apita o Árbitro!"}
         <ChevronRight className="w-5 h-5" />
       </button>
 
