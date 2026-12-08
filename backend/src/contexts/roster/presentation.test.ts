@@ -360,6 +360,8 @@ describe("roster HTTP routes", () => {
       + `--${boundary}\r\nContent-Disposition: form-data; name="speed_rating"\r\n\r\n3\r\n`
       + `--${boundary}\r\nContent-Disposition: form-data; name="overall_trait_primary"\r\n\r\non\r\n`
       + `--${boundary}\r\nContent-Disposition: form-data; name="overall_trait_secondary"\r\n\r\non\r\n`
+      + `--${boundary}\r\nContent-Disposition: form-data; name="avatar_active"; filename=""\r\nContent-Type: application/octet-stream\r\n\r\n\r\n`
+      + `--${boundary}\r\nContent-Disposition: form-data; name="avatar_alternate"; filename=""\r\nContent-Type: application/octet-stream\r\n\r\n\r\n`
       + `--${boundary}--\r\n`,
     );
     const headers = {

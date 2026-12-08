@@ -211,6 +211,8 @@ export function PlayerForm({
 
     const formData = new FormData(event.currentTarget);
     formData.delete("overall_traits");
+    formData.delete("avatar_active");
+    formData.delete("avatar_alternate");
     const orderedTraits = [
       ...(primaryOverallTrait && overallTraits.includes(primaryOverallTrait) ? [primaryOverallTrait] : []),
       ...(overallTraits.length === 3 && secondaryOverallTrait && secondaryOverallTrait !== primaryOverallTrait
