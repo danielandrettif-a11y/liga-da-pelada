@@ -3,6 +3,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getCurrentAccount } from "@/lib/auth";
 import { getSelectedLeague } from "@/lib/league-context";
+import { drawRandomTournamentTeams, validateTournamentTeams } from "@/lib/tournament";
 import { drawTournamentPlayers } from "./tournament-ratings";
 
 export async function readTournament(roundId: string) {
@@ -29,6 +30,8 @@ export async function createTournament(input: {
   requestId: string;
   duration: number;
   goals: number;
+  mode?: "balanced" | "random" | "manual";
+  teams?: string[][];
 }) {
   const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
   if (!account.isAdmin || league?.role !== "admin") return { error: "Acesso restrito ao ADM." };
@@ -42,11 +45,23 @@ export async function createTournament(input: {
   if (detailsError) return { error: "Não foi possível consultar o horário do torneio." };
   const rules = await updateTournamentRules(input.duration, input.goals);
   if (rules.error) return { error: rules.error };
-  const draw = await drawTournamentPlayers(input.playerIds, input.teamCount);
-  if (!draw.success) return { error: draw.error };
-  const { data, error } = await account.client.rpc("create_tournament_round", {
+  const mode = input.mode || "balanced";
+  let teams: string[][];
+  if (mode === "balanced") {
+    const draw = await drawTournamentPlayers(input.playerIds, input.teamCount);
+    if (!draw.success || !draw.teams) return { error: draw.error || "Não foi possível sortear os times." };
+    teams = draw.teams;
+  } else if (mode === "random") {
+    try { teams = drawRandomTournamentTeams(input.playerIds, input.teamCount); }
+    catch { return { error: "Lista de jogadores inválida." }; }
+  } else if (mode === "manual" && input.teams) {
+    teams = input.teams;
+  } else return { error: "Escolha um modo de sorteio válido." };
+  const invalidTeams = validateTournamentTeams(input.playerIds, teams, input.teamCount, input.teamSize);
+  if (invalidTeams) return { error: invalidTeams };
+  const { data, error } = await account.client.rpc("create_tournament_round_with_mode", {
     p_league: league.id, p_date: input.date, p_start: details?.tournament_start_time || "08:00",
-    p_team_size: input.teamSize, p_teams: draw.teams, p_callup: input.callupId, p_request: input.requestId,
+    p_team_size: input.teamSize, p_teams: teams, p_callup: input.callupId, p_request: input.requestId, p_mode: mode,
   });
   if (error) return { error: error.message };
   revalidatePath("/mais/torneios");
@@ -105,4 +120,38 @@ export async function swapTournamentPlayers(roundId: string, playerAId: string, 
   revalidatePath(`/rodadas/${roundId}`);
   revalidateTag("rounds", "max");
   return {};
+}
+
+export async function startTournamentDraft(input: { playerIds: string[]; captains: string[]; teamSize: number; date: string; requestId: string; duration: number; goals: number; callupId: string | null }): Promise<{ error?: string; draftId?: string }> {
+  const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
+  if (!account.user || !account.isAdmin || !league?.isTournamentMode || league.role !== "admin") return { error: "Acesso restrito ao ADM do torneio." };
+  const { data: details, error: detailsError } = await account.client.from("leagues").select("tournament_start_time").eq("id", league.id).single();
+  if (detailsError) return { error: "Não foi possível consultar o horário do torneio." };
+  const rules = await updateTournamentRules(input.duration, input.goals);
+  if (rules.error) return rules;
+  const { data, error } = await account.client.rpc("start_tournament_draft", { p_league: league.id, p_request: input.requestId, p_date: input.date, p_start: details?.tournament_start_time || "08:00", p_team_size: input.teamSize, p_players: input.playerIds, p_captains: input.captains, p_callup: input.callupId });
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout"); return { draftId: String(data) };
+}
+export async function pickTournamentDraftPlayer(draftId: string, playerId: string) {
+  const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
+  if (!account.user || !league?.isTournamentMode) return { error: "Entre no torneio para escolher." };
+  const { error } = await account.client.rpc("pick_tournament_draft_player", { p_draft: draftId, p_player: playerId });
+  if (error) return { error: error.message };
+  revalidatePath("/torneio/draft"); return {};
+}
+export async function finishTournamentDraft(draftId: string): Promise<{ error?: string; roundId?: string }> {
+  const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
+  if (!account.user || !account.isAdmin || !league?.isTournamentMode || league.role !== "admin") return { error: "Acesso restrito ao ADM do torneio." };
+  const { data, error } = await account.client.rpc("finish_tournament_draft", { p_draft: draftId });
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout"); return { roundId: String(data) };
+}
+
+export async function cancelTournamentDraft(draftId: string): Promise<{ error?: string }> {
+  const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
+  if (!account.user || !account.isAdmin || !league?.isTournamentMode || league.role !== "admin") return { error: "Acesso restrito ao ADM do torneio." };
+  const { error } = await account.client.rpc("cancel_tournament_draft", { p_draft: draftId });
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout"); return {};
 }

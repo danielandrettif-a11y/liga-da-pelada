@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawTournamentTeams, tournamentFixtures, scheduleTournamentFixtures, tournamentStandings } from "./tournament";
+import { drawTournamentTeams, drawRandomTournamentTeams, validateTournamentTeams, tournamentFixtures, scheduleTournamentFixtures, tournamentStandings } from "./tournament";
 
 describe("torneio", () => {
   it("distribui todos os jogadores com diferença máxima de um por elenco", () => {
@@ -7,6 +7,22 @@ describe("torneio", () => {
     const teams = drawTournamentTeams(players, 3, () => 0.5);
     expect(teams.map((team) => team.length).sort()).toEqual([5, 6, 6]);
     expect(new Set(teams.flat().map((player) => player.id)).size).toBe(17);
+  });
+
+  it("distribui aleatoriamente sem avaliações, preservando todos os jogadores e tamanhos", () => {
+    const ids = Array.from({ length: 17 }, (_, i) => String(i));
+    const teams = drawRandomTournamentTeams(ids, 3, () => 0.5);
+    expect(teams.map((team) => team.length).sort()).toEqual([5, 6, 6]);
+    expect(new Set(teams.flat())).toEqual(new Set(ids));
+    expect(ids).toEqual(Array.from({ length: 17 }, (_, i) => String(i)));
+    expect(() => drawRandomTournamentTeams(["a", "a"], 2)).toThrow();
+  });
+
+  it("valida a escalação manual sem perder, duplicar ou adicionar jogadores", () => {
+    const players = Array.from({ length: 9 }, (_, i) => String(i));
+    expect(validateTournamentTeams(players, [players.slice(0, 5), players.slice(5)], 2, 5)).toBeNull();
+    expect(validateTournamentTeams(players, [players.slice(0, 5), ["0", "5", "6", "7"]], 2, 5)).toMatch(/exatamente uma vez/);
+    expect(validateTournamentTeams(players, [players.slice(0, 6), players.slice(6)], 2, 5)).toMatch(/diferença máxima/);
   });
 
   it("rejeita jogador sem avaliação e gera cada confronto uma vez", () => {

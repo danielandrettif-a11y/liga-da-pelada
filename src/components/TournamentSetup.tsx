@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { CalendarDays, Check, ChevronDown, Plus, Search, Trophy, Users } from "@/components/icons";
 import { TournamentMinutesInput } from "@/components/TournamentMinutesInput";
-import { createTournament } from "@/lib/actions/tournaments";
+import { createTournament, startTournamentDraft } from "@/lib/actions/tournaments";
 import { setTournamentRating } from "@/lib/actions/tournament-ratings";
 import { importGuestRosterNames } from "@/app/admin/importar-lista/actions";
 
@@ -14,7 +14,7 @@ type Callup = { id: string; date: string; ids: string[]; teamCount: number; team
 const fieldClass = "mt-2 min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-base text-foreground focus-visible:border-accent focus-visible:outline-none";
 
 export function TournamentSetup({ players, ratings, callups, initialCallup, initialDate, initialDuration, initialGoals }: {
-  players: { id: string; name: string }[];
+  players: { id: string; name: string; is_competitive_profile_complete?: boolean }[];
   ratings: Record<string, number>;
   callups: Callup[];
   initialCallup: string;
@@ -40,8 +40,22 @@ export function TournamentSetup({ players, ratings, callups, initialCallup, init
   const [playerStatus, setPlayerStatus] = useState<{ error?: string; message?: string }>({});
   const [importing, startImport] = useTransition();
   const [error, setError] = useState("");
+  const [showDrawModes, setShowDrawModes] = useState(false);
+  const [manualMode, setManualMode] = useState(false);
+  const [captainMode, setCaptainMode] = useState(false);
+  const [captains, setCaptains] = useState<string[]>([]);
+  const [assignments, setAssignments] = useState<Record<string, number>>({});
   const [pending, startTransition] = useTransition();
   const request = useRef<string | null>(null);
+  useEffect(() => {
+    if (!showDrawModes) return;
+    const previous = document.body.style.overflow;
+    const focused = document.activeElement as HTMLElement | null;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !pending) setShowDrawModes(false); };
+    document.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = previous; document.removeEventListener("keydown", onKey); focused?.focus(); };
+  }, [showDrawModes, pending]);
 
   const source = callups.find((item) => item.id === callupId);
   const roster = source ? players.filter((player) => source.ids.includes(player.id)) : players;
@@ -55,7 +69,7 @@ export function TournamentSetup({ players, ratings, callups, initialCallup, init
   const capacity = teamCount * teamSize;
   const sizeHint = presentCount < minimum ? `Marque pelo menos ${minimum} presentes.`
     : presentCount > capacity ? `O formato comporta até ${capacity} jogadores.` : null;
-  const readiness = sizeHint || (missing ? `${missing} ${missing === 1 ? "presente ainda precisa" : "presentes ainda precisam"} de nota.` : "Tudo pronto para o sorteio.");
+  const readiness = sizeHint || "Escolha como formar os times.";
 
   function changeSource(value: string) {
     const next = callups.find((item) => item.id === value);
@@ -106,18 +120,39 @@ export function TournamentSetup({ players, ratings, callups, initialCallup, init
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sizeHint || missing || savingRating || importing) return;
+    if (sizeHint || savingRating || importing) return;
+    setError(""); setManualMode(false); setCaptainMode(false); setCaptains([]); setAssignments({}); setShowDrawModes(true);
+  }
+
+  function formTeams(mode: "balanced" | "random" | "manual") {
+    if (sizeHint || savingRating || importing || (mode === "balanced" && missing)) return;
+    const teams = mode === "manual" ? Array.from({ length: teamCount }, (_, index) => presentIds.filter((id) => assignments[id] === index)) : undefined;
+    if (mode === "manual" && (presentIds.some((id) => assignments[id] === undefined) || teams!.some((team) => team.length < teamSize - 1 || team.length > teamSize) || Math.max(...teams!.map(t => t.length)) - Math.min(...teams!.map(t => t.length)) > 1)) {
+      setError(`Distribua todos os jogadores: cada time precisa de ${teamSize - 1} a ${teamSize} jogadores, com diferença máxima de um.`); return;
+    }
     setError("");
     request.current ??= crypto.randomUUID();
     const requestId = request.current;
     startTransition(async () => {
       try {
-        const result = await createTournament({ playerIds: presentIds, teamCount, teamSize, date, duration: Number(duration), goals, requestId, callupId: callupId || null });
+        const result = await createTournament({ playerIds: presentIds, teamCount, teamSize, date, duration: Number(duration), goals, requestId, callupId: callupId || null, mode, teams });
         if (result.roundId) router.replace(`/rodadas/${result.roundId}`);
         else setError(result.error || "Não foi possível criar o torneio.");
       } catch {
         setError("Não foi possível confirmar a criação. Tente novamente.");
       }
+    });
+  }
+
+  function startDraft() {
+    if (captains.length !== teamCount || Array.from({ length: teamCount }, (_, index) => captains[index]).some(id => !id) || new Set(captains).size !== teamCount) { setError("Escolha um capitão diferente para cada time."); return; }
+    setError(""); request.current ??= crypto.randomUUID();
+    const requestId = request.current;
+    startTransition(async () => {
+      try {
+        const result = await startTournamentDraft({ playerIds: presentIds, captains, teamSize, date, requestId, duration: Number(duration), goals, callupId: callupId || null });
+        if (result.draftId) router.replace("/torneio/draft"); else setError(result.error || "Não foi possível iniciar o draft.");
+      } catch { setError("Não foi possível iniciar o draft."); }
     });
   }
 
@@ -242,12 +277,31 @@ export function TournamentSetup({ players, ratings, callups, initialCallup, init
 
       <div className="sticky bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+.5rem)] z-20 rounded-2xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur md:col-span-2">
         <p id="tournament-readiness" aria-live="polite" className="mb-2 text-center text-xs font-semibold text-muted">{readiness}</p>
-        <button type="submit" aria-describedby="tournament-readiness" disabled={Boolean(sizeHint || missing || savingRating || pending || importing)}
+        <button type="submit" aria-describedby="tournament-readiness" disabled={Boolean(sizeHint || savingRating || pending || importing)}
           className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-3 font-black text-background disabled:opacity-50">
           <Trophy className="size-4" /> {pending ? "Sorteando…" : "Sortear e criar torneio"}
         </button>
         {error && <p role="alert" className="mt-2 text-center text-sm text-warning">{error}</p>}
       </div>
+      {showDrawModes && <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/75 p-3 sm:items-center" role="presentation" onClick={() => { if (!pending) setShowDrawModes(false); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="draw-mode-title" className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-border bg-surface p-4 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-widest text-accent">Montar os times</p><h2 id="draw-mode-title" className="mt-1 text-xl font-black">{manualMode ? "Distribuição manual" : captainMode ? "Escolher capitães" : "Como vamos jogar?"}</h2></div><button type="button" disabled={pending} onClick={() => setShowDrawModes(false)} className="grid size-10 place-items-center rounded-xl bg-background text-xl" aria-label="Fechar" autoFocus>×</button></div>
+          {captainMode ? <div className="mt-4 space-y-3"><p className="text-xs text-muted">Escolha um capitão com conta e perfil completo para cada time. Cada capitão escolherá os jogadores pela própria conta.</p>
+            {Array.from({length:teamCount}, (_, index) => <label key={index} className="block text-sm font-bold">Capitão do time {index+1}<select value={captains[index] || ""} onChange={event => setCaptains(current => { const next=[...current]; next[index]=event.target.value; return next; })} className="mt-1 min-h-11 w-full rounded-xl border border-border bg-background p-2 text-sm"><option value="">Escolher capitão</option>{roster.filter(p => presentIds.includes(p.id) && p.is_competitive_profile_complete).map(p => <option key={p.id} value={p.id} disabled={captains.some((id,i) => id === p.id && i !== index)}>{p.name}</option>)}</select></label>)}
+            <button type="button" disabled={pending} onClick={startDraft} className="min-h-12 w-full rounded-xl bg-accent font-black text-background disabled:opacity-50">{pending ? "Iniciando…" : "Iniciar draft"}</button><button type="button" onClick={() => {setCaptainMode(false);setError("");}} className="w-full p-2 text-sm font-bold text-accent">Voltar às opções</button>
+          </div> : manualMode ? <div className="mt-4 space-y-3"><p className="text-xs text-muted">Escolha o time de cada presente. Cada equipe deve ter entre {teamSize - 1} e {teamSize} jogadores.</p>
+            <div className="flex flex-wrap gap-2">{Array.from({length:teamCount}, (_, index) => <span key={index} className="rounded-lg bg-background p-2 text-xs font-bold">Time {index + 1} · {presentIds.filter(id => assignments[id] === index).length}</span>)}</div>
+            <div className="divide-y divide-border">{roster.filter(player => presentIds.includes(player.id)).map(player => <label key={player.id} className="flex items-center gap-2 py-2 text-sm font-bold"><span className="min-w-0 flex-1 break-words">{player.name}</span><select aria-label={`Time de ${player.name}`} value={assignments[player.id] ?? ""} onChange={event => setAssignments(current => ({...current, [player.id]: Number(event.target.value)}))} className="max-w-[48%] rounded-lg border border-border bg-background p-2 text-sm"><option value="" disabled>Escolher</option>{Array.from({length:teamCount}, (_, index) => <option key={index} value={index}>Time {index + 1}</option>)}</select></label>)}</div>
+            <button type="button" disabled={pending} onClick={() => formTeams("manual")} className="min-h-12 w-full rounded-xl bg-accent font-black text-background disabled:opacity-50">{pending ? "Criando…" : "Confirmar times"}</button><button type="button" onClick={() => {setManualMode(false);setError("");}} className="w-full p-2 text-sm font-bold text-accent">Voltar às opções</button>
+          </div> : <div className="mt-4 space-y-2">
+            <button type="button" disabled={Boolean(missing || pending)} onClick={() => formTeams("balanced")} className="w-full rounded-xl border border-border bg-background p-3 text-left disabled:opacity-45"><span className="block text-sm font-black">⭐ Sorteio equilibrado</span><span className="mt-1 block text-xs text-muted">{missing ? `Faltam estrelas para ${missing} ${missing === 1 ? "jogador" : "jogadores"}.` : "Distribui as estrelas entre os times."}</span></button>
+            <button type="button" disabled={pending} onClick={() => formTeams("random")} className="w-full rounded-xl border border-border bg-background p-3 text-left"><span className="block text-sm font-black">🎲 Sorteio aleatório</span><span className="mt-1 block text-xs text-muted">Divide os jogadores sem precisar de estrelas.</span></button>
+            <button type="button" disabled={pending} onClick={() => {setCaptainMode(true);setError("");}} className="w-full rounded-xl border border-border bg-background p-3 text-left"><span className="block text-sm font-black">👑 Draft</span><span className="mt-1 block text-xs text-muted">Capitães escolhem jogadores.</span></button>
+            <button type="button" disabled={pending} onClick={() => {setManualMode(true);setError("");}} className="w-full rounded-xl border border-border bg-background p-3 text-left"><span className="block text-sm font-black">✋ Manual</span><span className="mt-1 block text-xs text-muted">O ADM escolhe o time de cada jogador.</span></button>
+          </div>}
+          {error && <p role="alert" className="mt-3 text-sm text-warning">{error}</p>}
+        </section>
+      </div>}
     </form>
   );
 }

@@ -15,6 +15,7 @@ export async function TournamentHome({ coverError = false }: { coverError?: bool
   ]);
   if (error) throw new Error(error.message);
   const { data: event } = await account.client.from("tournaments").select("round_id, rounds!inner(league_id)").eq("rounds.league_id", league.id).maybeSingle();
+  const { data: draft } = await account.client.from("tournament_drafts").select("id,status").eq("league_id", league.id).in("status", ["active", "completed"]).maybeSingle();
   const date = info?.tournament_date ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "full" }).format(new Date(`${info.tournament_date}T12:00:00`)) : null;
   return <main className="space-y-5">
     {coverError && <p role="alert" className="rounded-xl border border-warning/40 p-3 text-sm text-warning">O torneio foi criado, mas não foi possível enviar a foto. <Link href="/mais#capa-torneio" className="font-bold underline">Tente novamente nas configurações</Link>.</p>}
@@ -30,6 +31,7 @@ export async function TournamentHome({ coverError = false }: { coverError?: bool
       </div>
     </section>
     {account.isAdmin && <><LeagueInviteCard returnTo="/" /><Link href="/mais/torneio-vincular" className="glass-card block p-4 text-sm font-bold text-accent">Vincular convidado a uma conta →</Link></>}
+    {draft && <Link href="/torneio/draft" className="flex min-h-16 items-center justify-between rounded-2xl bg-accent p-4 text-sm font-black text-background"><span>👑 Acompanhar draft dos times</span><ChevronRight className="h-5 w-5" /></Link>}
     <section className="space-y-2"><h2 className="px-1 text-xs font-black uppercase tracking-wider text-muted">Seu torneio</h2>
       <Link href={event?.round_id ? `/rodadas/${event.round_id}` : "/convocacao"} className="glass-card flex min-h-20 items-center gap-3 p-4">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent">{event?.round_id ? <Trophy className="h-5 w-5" /> : <Flag className="h-5 w-5" />}</span>

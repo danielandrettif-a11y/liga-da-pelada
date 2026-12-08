@@ -72,6 +72,34 @@ export function drawTournamentTeams(players: TournamentPlayer[], teamCount: numb
   return teams;
 }
 
+/** Distribui os presentes aleatoriamente com diferença máxima de um por time. */
+export function drawRandomTournamentTeams(playerIds: string[], teamCount: number, random: () => number = Math.random): string[][] {
+  if (!Number.isInteger(teamCount) || teamCount < 2 || teamCount > 6 || playerIds.length < teamCount ||
+      new Set(playerIds).size !== playerIds.length || playerIds.some((id) => !id)) {
+    throw new Error("Quantidade de times ou jogadores inválida.");
+  }
+  const shuffled = [...playerIds];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const index = Math.floor(random() * (i + 1));
+    if (index < 0 || index > i || !Number.isInteger(index)) throw new Error("Sorteio inválido.");
+    [shuffled[i], shuffled[index]] = [shuffled[index], shuffled[i]];
+  }
+  const teams: string[][] = Array.from({ length: teamCount }, () => []);
+  shuffled.forEach((playerId, index) => teams[index % teamCount].push(playerId));
+  return teams;
+}
+
+/** Valida a escalação manual antes de enviá-la ao servidor. */
+export function validateTournamentTeams(playerIds: string[], teams: string[][], teamCount: number, teamSize: number): string | null {
+  if (!Number.isInteger(teamCount) || teamCount < 2 || teamCount > 6 || !Number.isInteger(teamSize) || teamSize < 5 || teamSize > 10 || teams.length !== teamCount) return "Formato de times inválido.";
+  const selected = new Set(playerIds);
+  const assigned = teams.flat();
+  if (selected.size !== playerIds.length || new Set(assigned).size !== assigned.length || assigned.length !== playerIds.length || assigned.some((id) => !selected.has(id))) return "Distribua cada jogador presente exatamente uma vez.";
+  const sizes = teams.map((team) => team.length);
+  if (sizes.some((size) => size < teamSize - 1 || size > teamSize) || Math.max(...sizes) - Math.min(...sizes) > 1) return "Distribua os jogadores entre os times com diferença máxima de um.";
+  return null;
+}
+
 export function tournamentFixtures(teamIds: string[]): Array<{ teamA: string; teamB: string }> {
   if (teamIds.length < 2 || new Set(teamIds).size !== teamIds.length || teamIds.some((id) => !id)) {
     throw new Error("Times inválidos para o torneio.");
