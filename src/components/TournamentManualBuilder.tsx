@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Plus, Search, Users } from "@/components/icons";
+import { Check, Plus, Search } from "@/components/icons";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 
 const TEAM_COLORS = ["#22c55e", "#3b82f6", "#ef4444", "#eab308", "#a855f7", "#f97316"];
@@ -65,6 +65,6 @@ export function TournamentManualBuilder({ players, teamCount, teamSize, assignme
       {!available.length && <p className="py-4 text-center text-xs text-muted">Nenhum jogador encontrado.</p>}
       <p aria-live="polite" className="sr-only">{notice}</p>{notice && <p aria-hidden="true" className="mt-2 text-xs font-semibold text-accent">{notice}</p>}
     </div>
-    <div className="sticky bottom-0 -mx-1 rounded-2xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur"><p className="mb-2 text-center text-[11px] text-muted">{ready ? "Times prontos para confirmar." : `Distribua todos: cada time deve ter ${teamSize - 1} ou ${teamSize} jogadores.`}</p><button type="button" disabled={pending || !ready} onClick={onConfirm} className="min-h-12 w-full rounded-xl bg-accent font-black text-background disabled:opacity-40">{pending ? "Criando…" : "Confirmar times"}</button><button type="button" disabled={pending} onClick={onBack} className="mt-1 w-full p-2 text-sm font-bold text-accent">Voltar às opções</button></div>
+    <div className="sticky bottom-0 z-30 -mx-1 rounded-2xl border border-border bg-background p-3 shadow-lg"><p className="mb-2 text-center text-[11px] text-muted">{ready ? "Times prontos para confirmar." : `Distribua todos: cada time deve ter ${teamSize - 1} ou ${teamSize} jogadores.`}</p><button type="button" disabled={pending || !ready} onClick={onConfirm} className="min-h-12 w-full rounded-xl bg-accent font-black text-background disabled:opacity-40">{pending ? "Criando…" : "Confirmar times"}</button><button type="button" disabled={pending} onClick={onBack} className="mt-1 w-full p-2 text-sm font-bold text-accent">Voltar às opções</button></div>
   </div>;
 }
