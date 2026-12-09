@@ -13,10 +13,10 @@ export function resolveLoginDestination(
   requestedNext: string | null | undefined,
   entryFlowPending: boolean,
 ) {
-  if (entryFlowPending) return "/inicio?apresentacao=1";
-
   const path = String(requestedNext || "");
   const safeNext = path.startsWith("/") && !path.startsWith("//") ? path : null;
+  if (safeNext && (safeNext.startsWith("/convite/") || safeNext.startsWith("/c/"))) return safeNext;
+  if (entryFlowPending) return "/inicio?apresentacao=1";
   // O login aberto pela homepage usa /lobby como destino técnico. Depois de
   // autenticar, mostramos a própria apresentação já no estado conectado; o
   // usuário entra no lobby somente pelo botão "Lista de peladas".

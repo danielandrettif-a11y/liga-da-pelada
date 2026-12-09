@@ -126,6 +126,8 @@ export default async function proxy(request: NextRequest) {
     const canRedirectToPresentation = !pathname.startsWith('/api/')
       && !pathname.startsWith('/internal/')
       && !pathname.startsWith('/auth/')
+      && !pathname.startsWith('/convite/')
+      && !pathname.startsWith('/c/')
     if (!entryFlowDone) {
       if (entryFlowPending) {
         if (canRedirectToPresentation && !isEntryFlowScreen(pathname)) {

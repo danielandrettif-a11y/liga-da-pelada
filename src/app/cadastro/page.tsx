@@ -96,9 +96,9 @@ function CadastroContent() {
         <div role="note" className="flex gap-3 rounded-xl border border-warning/30 bg-warning/10 p-3">
           <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
           <div>
-            <p className="text-xs font-black text-warning">Confirmação de e-mail obrigatória</p>
+            <p className="text-xs font-black text-warning">Confirmação de e-mail</p>
             <p className="mt-1 text-[10px] leading-4 text-muted">
-              Depois de criar a conta, abra o e-mail enviado pelo app e confirme o cadastro. Sem essa confirmação, o login não será liberado.
+              Se for necessário confirmar seu endereço, avisaremos após a criação da conta.
             </p>
           </div>
         </div>
