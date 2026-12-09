@@ -1,11 +1,9 @@
-import Link from "next/link";
 import { enterSharedInvite } from "@/app/convite/invite-actions";
 import { AutoInviteForm } from "./SharedInviteForm";
 
 export function SharedInvite({ token, kind, name, user, autoEnter, error }: {
   token: string; kind: "league" | "callup"; name: string; user: boolean; autoEnter: boolean; error?: string;
 }) {
-  const path = kind === "callup" ? `/c/${encodeURIComponent(token)}` : `/convite/${encodeURIComponent(token)}`;
   return <div className="mx-auto max-w-md px-1 py-8 sm:py-14">
     <div className="relative overflow-hidden rounded-[2rem] border border-accent/25 bg-gradient-to-br from-[#153b24] via-[#0b2115] to-[#07130d] p-6 shadow-2xl shadow-black/40 sm:p-8">
       <div aria-hidden="true" className="pointer-events-none absolute -right-14 -top-20 size-56 rounded-full border border-accent/20 shadow-[0_0_0_28px_rgba(204,255,0,0.025),0_0_0_56px_rgba(204,255,0,0.025)]" />
@@ -18,8 +16,7 @@ export function SharedInvite({ token, kind, name, user, autoEnter, error }: {
           <span className="mr-2 text-accent">✓</span> Com este convite, você entra diretamente na pelada ou torneio.
         </div>
         {error && <p role="alert" className="mt-4 rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-red-200">Não foi possível entrar. Confira se o convite ainda está válido e tente novamente.</p>}
-        {user ? <AutoInviteForm action={enterSharedInvite} token={token} kind={kind} autoEnter={autoEnter && !error} />
-          : <Link href={`/login?next=${encodeURIComponent(`${path}?entrar=1`)}`} className="mt-6 flex min-h-14 w-full items-center justify-center rounded-2xl bg-accent px-5 py-3 text-sm font-black text-black transition hover:bg-accent-light">Entrar na pelada <span aria-hidden="true" className="ml-2 text-lg">→</span></Link>}
+        <AutoInviteForm action={enterSharedInvite} token={token} kind={kind} autoEnter={user && autoEnter && !error} />
         {!user && <p className="mt-4 text-center text-xs leading-5 text-muted">Ainda não tem conta? Você poderá criar uma no próximo passo.</p>}
       </div>
     </div>

@@ -128,6 +128,8 @@ export default async function proxy(request: NextRequest) {
       && !pathname.startsWith('/auth/')
       && !pathname.startsWith('/convite/')
       && !pathname.startsWith('/c/')
+      && !pathname.startsWith('/login')
+      && !pathname.startsWith('/cadastro')
     if (!entryFlowDone) {
       if (entryFlowPending) {
         if (canRedirectToPresentation && !isEntryFlowScreen(pathname)) {

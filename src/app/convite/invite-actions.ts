@@ -12,7 +12,12 @@ export async function enterSharedInvite(formData: FormData) {
   const kind = formData.get("kind") === "callup" ? "callup" : "league";
   const path = kind === "callup" ? `/c/${encodeURIComponent(token)}` : `/convite/${encodeURIComponent(token)}`;
   const { client, user } = await getCurrentAccount();
-  if (!user) redirect(`/login?next=${encodeURIComponent(`${path}?entrar=1`)}`);
+  if (!user) {
+    (await cookies()).set(ENTRY_FLOW_PENDING_COOKIE, `${path}?entrar=1`, {
+      httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 7,
+    });
+    redirect(`/login?next=${encodeURIComponent(`${path}?entrar=1`)}`);
+  }
   const { data: leagueId, error } = await client.rpc("join_shared_invite", { p_token: token, p_kind: kind });
   if (error || !leagueId) redirect(`${path}?error=entry`);
   const cookieStore = await cookies();
