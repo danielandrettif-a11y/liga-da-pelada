@@ -80,6 +80,7 @@ describe("matches actions via API gateway", () => {
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
             maybeSingle: vi.fn().mockResolvedValue({ data: { id: "fantasy-round" }, error: null }),
+            single: vi.fn().mockResolvedValue({ data: { status: "finished" }, error: null }),
           }),
         }),
       }),
