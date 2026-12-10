@@ -35,6 +35,7 @@ import { getActiveSeason } from "./seasons";
 import { getCurrentAccount } from "../auth";
 import {
   calculateRoundStats,
+  getCurrentRoundRanking,
   getFriendlyStats,
   getLatestPlayerCardOverallMap,
   getPlayerRankingEntry,
@@ -59,6 +60,53 @@ describe("stats server actions parity", () => {
         }),
       }),
     } as any);
+  });
+
+  describe("ranking da rodada atual", () => {
+    it("não retorna rodada de outra pelada", async () => {
+      vi.mocked(getActiveSeason).mockResolvedValue({ id: "season-1", league_id: "other" } as any);
+      expect(await getCurrentRoundRanking()).toBeNull();
+      expect(createServerClient).not.toHaveBeenCalled();
+    });
+
+    it("mostra a rodada aberta mesmo antes de haver partidas encerradas", async () => {
+      vi.mocked(getActiveSeason).mockResolvedValue({ id: "season-1", league_id: leagueId } as any);
+      const rounds = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue({ data: [{ id: "round-1", number: 4, date: "2026-12-10" }], error: null }) };
+      const stats = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis() };
+      stats.eq.mockReturnValueOnce(stats).mockResolvedValueOnce({ data: [], error: null });
+      const members = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockResolvedValue({ data: [], error: null }) };
+      vi.mocked(createServerClient).mockResolvedValue({ from: (table: string) => table === "rounds" ? rounds : table === "player_round_stats" ? stats : members } as any);
+      expect(await getCurrentRoundRanking()).toEqual({ id: "round-1", number: 4, date: "2026-12-10", entries: [] });
+      expect(rounds.eq).toHaveBeenCalledWith("league_id", leagueId);
+      expect(rounds.eq).toHaveBeenCalledWith("status", "active");
+      expect(rounds.eq).toHaveBeenCalledWith("round_type", "official");
+      expect(stats.eq).toHaveBeenCalledWith("round_id", "round-1");
+    });
+
+    it("oculta a aba quando não existe rodada ativa", async () => {
+      vi.mocked(getActiveSeason).mockResolvedValue({ id: "season-1", league_id: leagueId } as any);
+      const query = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue({ data: [], error: null }) };
+      vi.mocked(createServerClient).mockResolvedValue({ from: () => query } as any);
+      expect(await getCurrentRoundRanking()).toBeNull();
+    });
+
+    it("classifica com os pontos e a posição da pelada", async () => {
+      vi.mocked(getActiveSeason).mockResolvedValue({ id: "season-1", league_id: leagueId } as any);
+      const rounds = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue({ data: [{ id: "round-1", number: 4, date: "2026-12-10" }], error: null }) };
+      const row = { player_id: playerId, round_id: "round-1", games: 1, wins: 1, draws: 0, losses: 0, goals: 1, assists: 0,
+        points: 4, ranking_points: 6, ranking_position_bonus: 2, goalkeeper_games: 0, goals_conceded: 0, clean_sheets: 0,
+        player: { id: playerId, name: "Jogador", is_competitive_profile_complete: true } };
+      const stats = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis() };
+      stats.eq.mockReturnValueOnce(stats).mockResolvedValueOnce({ data: [row], error: null });
+      const members = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockResolvedValue({ data: [{ player_id: playerId, player_profile: "defensive" }], error: null }) };
+      vi.mocked(createServerClient).mockResolvedValue({ from: (table: string) => table === "rounds" ? rounds : table === "player_round_stats" ? stats : members } as any);
+      const result = await getCurrentRoundRanking();
+      expect(result?.entries).toHaveLength(1);
+      expect(result?.entries[0]).toMatchObject({ player: { id: playerId, player_profile: "defensive" }, points: 6, goals: 1 });
+    });
   });
 
   describe("getLatestPlayerCardOverallMap", () => {

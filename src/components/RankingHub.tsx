@@ -22,7 +22,7 @@ type RankingHubProps = {
   fantasyRanking: FantasyRankingEntry[] | null;
   currentPlayerId: string | null;
   initialMode: "ranked" | "teams" | "fantasy";
-  initialView: "season" | "latest" | "month";
+  initialView: "season" | "latest" | "month" | "current";
   initialFilter: string;
   teamStandings: SeasonTeamStanding[] | null;
   needsEnrichment: boolean;
@@ -43,12 +43,13 @@ export function RankingHub({ data: initialData, fantasyRanking, currentPlayerId,
   useEffect(() => {
     setData(initialData);
     setLoadingDetails(needsEnrichment);
-    if (!needsEnrichment) return;
+    if (!needsEnrichment && !initialData?.currentRound?.entries.length) return;
     let active = true;
     const ids = [...new Set([
       ...(initialData?.general || []),
       ...(initialData?.monthly?.entries || []),
       ...(initialData?.latestRound?.entries || []),
+      ...(initialData?.currentRound?.entries || []),
     ].map((entry) => entry.player.id))];
     getRankingEnrichmentForPlayers(ids).then((enrichment) => {
       if (!active || !initialData || !Object.keys(enrichment).length) return;
@@ -61,6 +62,7 @@ export function RankingHub({ data: initialData, fantasyRanking, currentPlayerId,
         general: enrich(initialData.general),
         monthly: initialData.monthly ? { ...initialData.monthly, entries: enrich(initialData.monthly.entries) } : null,
         latestRound: initialData.latestRound ? { ...initialData.latestRound, entries: enrich(initialData.latestRound.entries) } : null,
+        currentRound: initialData.currentRound ? { ...initialData.currentRound, entries: enrich(initialData.currentRound.entries) } : null,
       });
     }).catch(() => {
       // A classificação essencial permanece disponível se os detalhes falharem.
