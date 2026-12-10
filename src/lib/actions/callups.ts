@@ -211,6 +211,16 @@ async function readActiveCallups(invite?: { callupId?: string; inviteToken?: str
   const callups = (data || []).map(normalizeCallup).filter((callup): callup is CallupWithEntries => Boolean(callup));
   if (callups.length === 0) return callups;
 
+  const playerIds = [...new Set(callups.flatMap((callup) => callup.entries.map((entry) => entry.player_id)))];
+  const leagueIds = [...new Set(callups.map((callup) => callup.league_id))];
+  const { data: memberships } = playerIds.length
+    ? await readClient.from("league_members").select("league_id, player_id, player_profile")
+      .in("league_id", leagueIds).in("player_id", playerIds).eq("is_active", true)
+    : { data: [] };
+  const profiles = new Map((memberships || []).map((member) => [
+    `${member.league_id}:${member.player_id}`, member.player_profile,
+  ]));
+
   const { data: joiners, error: joinersError } = await readClient.rpc("get_callup_entry_joiners", {
     p_callup_ids: callups.map((callup) => callup.id),
   });
@@ -231,6 +241,7 @@ async function readActiveCallups(invite?: { callupId?: string; inviteToken?: str
     ...callup,
     entries: callup.entries.map((entry) => ({
       ...entry,
+      player: { ...entry.player, player_profile: profiles.get(`${callup.league_id}:${entry.player_id}`) ?? entry.player.player_profile },
       joined_by_name: joinerNameByEntryId.get(entry.id) || null,
     })),
   }));
