@@ -152,12 +152,14 @@ export function pgCallupRepository(pool: Pool): CallupRepository {
                  'position', ce.position, 'created_at', ce.created_at, 'joined_by_name', j.joined_by_name,
                  'player', jsonb_build_object(
                    'id', p.id, 'name', p.name, 'nickname', p.nickname, 'avatar_url', p.avatar_url,
-                   'player_profile', p.player_profile, 'is_goalkeeper', COALESCE(p.is_goalkeeper, false),
+                   'player_profile', COALESCE(member.player_profile, p.player_profile), 'is_goalkeeper', COALESCE(p.is_goalkeeper, false),
                    'member_category', p.member_category
                  )
                ) ORDER BY (ce.status::text IN ('waitlist', 'waitlisted')), ce.position)
                FROM public.callup_entries ce
                JOIN public.players p ON p.id = ce.player_id
+               LEFT JOIN public.league_members member ON member.league_id = c.league_id
+                 AND member.player_id = p.id AND member.is_active
                LEFT JOIN joiners j ON j.callup_entry_id = ce.id
                WHERE ce.callup_id = c.id
              ), '[]'::jsonb) AS entries,
