@@ -17,13 +17,19 @@ function client() {
     eq: vi.fn().mockReturnThis(),
     maybeSingle: vi.fn().mockResolvedValue({ data: { id: "fantasy-1" }, error: null }),
   };
+  const roundQuery = {
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    single: vi.fn().mockResolvedValue({ data: { status: "finished" }, error: null }),
+  };
   return {
-    from: vi.fn((table: string) => table === "match_events" ? eventQuery : fantasyQuery),
+    from: vi.fn((table: string) => table === "match_events" ? eventQuery : table === "rounds" ? roundQuery : fantasyQuery),
     rpc: vi.fn().mockResolvedValue({
       data: { match_id: "match-1", round_id: "round-1" }, error: null,
     }),
     eventQuery,
     fantasyQuery,
+    roundQuery,
   };
 }
 
@@ -68,6 +74,11 @@ describe("gateway de correção de gol finalizado", () => {
     );
     expect(await gateway.hasFantasyRound("round-1")).toBe(true);
     expect(db.fantasyQuery.eq).toHaveBeenCalledWith("round_id", "round-1");
+    db.roundQuery.single.mockResolvedValueOnce({ data: { status: "open" }, error: null });
+    expect(await gateway.hasFantasyRound("round-1")).toBe(false);
+    expect(db.fantasyQuery.maybeSingle).toHaveBeenCalledTimes(1);
+    db.roundQuery.single.mockResolvedValueOnce({ data: null, error: { message: "falha na rodada" } });
+    await expect(gateway.hasFantasyRound("round-1")).rejects.toThrow("falha na rodada");
     await gateway.reprocessFantasy("round-1");
     expect(db.rpc).toHaveBeenCalledWith("reprocess_fantasy_from_round", { p_round_id: "round-1" });
 

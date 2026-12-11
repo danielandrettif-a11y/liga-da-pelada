@@ -105,7 +105,7 @@ export function lineupSignature({ ids, captain, scorer, assist, challenge, slotR
   reserveRole?: FantasyReserveRole | null;
 }) {
   return JSON.stringify({
-    ids: ids.filter(Boolean).sort(),
+    ids: ids.map((id) => id || null),
     captain: captain || null,
     scorer: scorer || null,
     assist: assist || null,

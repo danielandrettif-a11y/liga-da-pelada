@@ -340,7 +340,7 @@ export function FantasyExperience({
   const [savedSignature, setSavedSignature] = useState(() =>
     hasPersistedRoundLineup
       ? lineupSignature({
-          ids: initialIds,
+          ids: selected,
           captain: lineup?.captain_player_id,
           scorer: lineup?.top_scorer_player_id,
           assist: lineup?.top_assist_player_id,
@@ -625,6 +625,9 @@ export function FantasyExperience({
     reserveRole,
   });
   const hasUnsavedChanges = open && savedSignature !== currentSignature;
+  const lastAutoAttemptRef = useRef(currentSignature);
+  const savingRef = useRef(false);
+  const saveRef = useRef<() => void>(() => {});
   const serverStateKey = JSON.stringify({
     id: lineup?.id || null,
     updatedAt: lineup?.updated_at || null,
@@ -921,6 +924,7 @@ export function FantasyExperience({
   }
 
   function save() {
+    if (savingRef.current) return;
     const normalizedSelected = selected.slice(0, playersPerTeam);
     const validPlayerIds = normalizedSelected.filter(Boolean);
     const slotRoles = getFantasySlotRoles(playersPerTeam, formation);
@@ -940,6 +944,8 @@ export function FantasyExperience({
       );
       return;
     }
+    savingRef.current = true;
+    lastAutoAttemptRef.current = currentSignature;
     startTransition(async () => {
       try {
         const result = await saveFantasyLineup({
@@ -965,17 +971,24 @@ export function FantasyExperience({
         );
         if (result.success && result.confirmed) {
           setSavedSignature(currentSignature);
-          try {
-            localStorage.removeItem(draftStorageKey);
-            localStorage.removeItem(legacyStorageKey);
-          } catch {}
         }
         if (result.success) requestRefresh(0);
       } catch {
         setMessage("A conexão falhou ao salvar. Sua tela foi mantida; tente novamente.");
+      } finally {
+        savingRef.current = false;
       }
     });
   }
+  saveRef.current = save;
+
+  // Uma solicitação por vez: mudanças feitas durante o salvamento são enviadas
+  // em seguida, sem deixar uma resposta antiga sobrescrever a mais recente.
+  useEffect(() => {
+    if (!open || !complete || pending || !hasUnsavedChanges || currentSignature === lastAutoAttemptRef.current) return;
+    const timer = window.setTimeout(() => saveRef.current(), 350);
+    return () => window.clearTimeout(timer);
+  }, [open, complete, pending, hasUnsavedChanges, currentSignature]);
 
   function swapSlots(sourceIndex: number, targetIndex: number) {
     if (sourceIndex === targetIndex || isNaN(sourceIndex) || isNaN(targetIndex) || !open) return;

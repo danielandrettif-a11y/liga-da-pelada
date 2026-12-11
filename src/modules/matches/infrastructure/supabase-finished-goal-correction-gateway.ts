@@ -43,6 +43,10 @@ export function supabaseFinishedGoalCorrectionGateway(client: SupabaseClient): F
       return data as FinishedGoalMutation;
     },
     async hasFantasyRound(roundId) {
+      const { data: round, error: roundError } = await client.from("rounds").select("status")
+        .eq("id", roundId).single();
+      if (roundError) throw new Error(`Não foi possível verificar a rodada: ${roundError.message}`);
+      if (round.status !== "finished") return false;
       const { data, error } = await client.from("fantasy_rounds").select("id")
         .eq("round_id", roundId).maybeSingle();
       if (error) throw new Error(`Não foi possível localizar a rodada do Cartola: ${error.message}`);

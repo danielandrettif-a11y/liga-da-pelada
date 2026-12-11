@@ -1063,8 +1063,12 @@ async function refreshFinishedGoalDerivedData(client: SupabaseClient, roundId: s
   try {
     const stats = await calculateRoundStats(roundId);
     if (!stats.success) throw new Error(stats.error || "Não foi possível recalcular as estatísticas.");
-    const { data: fantasyRound, error: fantasyRoundError } = await client
-      .from("fantasy_rounds").select("id").eq("round_id", roundId).maybeSingle();
+    const { data: round, error: roundError } = await client
+      .from("rounds").select("status").eq("id", roundId).single();
+    if (roundError) throw new Error(`Não foi possível verificar a rodada: ${roundError.message}`);
+    const { data: fantasyRound, error: fantasyRoundError } = round.status === "finished"
+      ? await client.from("fantasy_rounds").select("id").eq("round_id", roundId).maybeSingle()
+      : { data: null, error: null };
     if (fantasyRoundError) throw new Error(`Não foi possível localizar a rodada do Cartola: ${fantasyRoundError.message}`);
     if (fantasyRound) {
       const { error: fantasyError } = await client.rpc("reprocess_fantasy_from_round", { p_round_id: roundId });
