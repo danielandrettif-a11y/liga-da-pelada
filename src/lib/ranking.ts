@@ -98,6 +98,12 @@ export type RankingExperienceData = {
     label: string;
     entries: RankingEntry[];
   } | null;
+  currentRound?: {
+    id: string;
+    number: number;
+    date: string;
+    entries: RankingEntry[];
+  } | null;
   latestRound: {
     id: string;
     number: number;
@@ -107,7 +113,7 @@ export type RankingExperienceData = {
 };
 
 export type RankingFilter = "general" | "pointsDef" | "pointsAta" | "legacy" | "goals" | "assists" | "wins" | "winRate" | "awards" | "overall" | "overallDef" | "overallAlaMei" | "overallAta" | "overallGol";
-export type RankingView = "season" | "month" | "latest";
+export type RankingView = "season" | "month" | "latest" | "current";
 
 export function roundRankingPoints(value: number) {
   return Math.round(Number(value || 0) * 100) / 100;

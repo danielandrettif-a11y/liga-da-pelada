@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
@@ -46,7 +47,7 @@ type Props = {
   initialFilter?: string;
 };
 
-const RANKING_VIEWS: readonly RankingView[] = ["season", "latest", "month"];
+const RANKING_VIEWS: readonly RankingView[] = ["season", "latest", "month", "current"];
 const RANKING_FILTERS: readonly RankingFilter[] = ["general", "pointsDef", "pointsAta", "goals", "assists", "wins", "winRate", "awards", "overall", "overallDef", "overallAta", "overallGol"];
 
 const FILTERS: Array<{ key: RankingFilter; label: string }> = [
@@ -164,6 +165,7 @@ function podiumStyle(position: number) {
 }
 
 export function RankingExperience({ data, currentPlayerId, initialView = "season", initialFilter = "general" }: Props) {
+  const router = useRouter();
   const safeInitialFilter = RANKING_FILTERS.includes(initialFilter as RankingFilter) ? initialFilter as RankingFilter : "general";
   const [view, setView] = useUrlState({ key: "period", initialValue: initialView, defaultValue: "season", allowedValues: RANKING_VIEWS });
   const [filter, setFilter] = useUrlState({ key: "filter", initialValue: safeInitialFilter, defaultValue: "general", allowedValues: RANKING_FILTERS, history: "replace" });
@@ -176,7 +178,19 @@ export function RankingExperience({ data, currentPlayerId, initialView = "season
     return () => window.clearTimeout(preload);
   }, []);
 
-  const sourceEntries = view === "latest" && data.latestRound
+  useEffect(() => {
+    if (!data.currentRound || view !== "current") return;
+    const timer = window.setInterval(() => router.refresh(), 20000);
+    return () => window.clearInterval(timer);
+  }, [data.currentRound?.id, view, router]);
+
+  useEffect(() => {
+    if (view === "current" && !data.currentRound) setView("season");
+  }, [view, data.currentRound, setView]);
+
+  const sourceEntries = view === "current" && data.currentRound
+    ? data.currentRound.entries
+    : view === "latest" && data.latestRound
     ? data.latestRound.entries
     : view === "month" && data.monthly
       ? data.monthly.entries
@@ -203,12 +217,14 @@ export function RankingExperience({ data, currentPlayerId, initialView = "season
       // quando a pessoa realmente pede a arte para compartilhar.
       const { createPodiumStory: createStory } = await import("@/lib/ranking-story");
       const filterLabel = FILTERS.find((item) => item.key === filter)?.label || "Geral";
-      const roundLabel = view === "latest" && data.latestRound
+      const roundLabel = view === "current" && data.currentRound
+        ? `Rodada ${String(data.currentRound.number).padStart(2, "0")} · ${filterLabel}`
+        : view === "latest" && data.latestRound
         ? `Rodada ${String(data.latestRound.number).padStart(2, "0")} · ${filterLabel}`
         : view === "month" && data.monthly
           ? `${data.monthly.label} · ${filterLabel}`
           : filterLabel;
-      const periodTitle = view === "latest" ? "PÓDIO DA RODADA" : view === "month" ? "PÓDIO DO MÊS" : "PÓDIO DA TEMPORADA";
+      const periodTitle = view === "current" || view === "latest" ? "PÓDIO DA RODADA" : view === "month" ? "PÓDIO DO MÊS" : "PÓDIO DA TEMPORADA";
       const blob = await createStory(podium, data.seasonLabel, roundLabel, periodTitle);
       const file = new File([blob], "podio-pelada-de-baixa-qualidade.png", { type: "image/png" });
 
@@ -236,7 +252,7 @@ export function RankingExperience({ data, currentPlayerId, initialView = "season
     }
   }
 
-  if (data.general.length === 0) {
+  if (data.general.length === 0 && !data.currentRound) {
     return (
       <div className="glass-card flex flex-col items-center justify-center space-y-3 p-10 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-surface">
@@ -266,7 +282,7 @@ export function RankingExperience({ data, currentPlayerId, initialView = "season
         </button>
       </div>
 
-      <div className="grid grid-cols-3 rounded-xl border border-border bg-surface p-1" role="tablist" aria-label="Período do ranking">
+      <div className={`grid ${data.currentRound ? "grid-cols-4" : "grid-cols-3"} rounded-xl border border-border bg-surface p-1`} role="tablist" aria-label="Período do ranking">
         <button
           type="button"
           role="tab"
@@ -296,6 +312,12 @@ export function RankingExperience({ data, currentPlayerId, initialView = "season
         >
           Última rodada
         </button>
+        {data.currentRound && (
+          <button type="button" role="tab" aria-selected={view === "current"} onClick={() => setView("current")}
+            className={`rounded-lg px-1 py-2.5 text-[10px] font-black leading-tight transition-colors sm:text-xs ${view === "current" ? "bg-accent text-background" : "text-muted"}`}>
+            Rodada atual
+          </button>
+        )}
       </div>
 
       {view === "season" && (
@@ -314,6 +336,13 @@ export function RankingExperience({ data, currentPlayerId, initialView = "season
               : <>A Geral soma as <strong className="text-accent">6 melhores atuações oficiais</strong>, já com os bônus posicionais.</>} Faltas ou dias ruins não prejudicam sua classificação. Toque em qualquer atleta para ver as partidas e a nota de corte.
           </p>
         </details>
+      )}
+
+      {view === "current" && data.currentRound && (
+        <div className="flex items-center gap-2 rounded-xl border border-accent/25 bg-accent/[0.06] px-3 py-2.5 text-xs text-muted">
+          <CalendarDays className="h-4 w-4 shrink-0 text-accent" />
+          <span>Rodada {String(data.currentRound.number).padStart(2, "0")} · {formatDateShort(data.currentRound.date)} · prévia das partidas encerradas</span>
+        </div>
       )}
 
       {view === "latest" && data.latestRound && (
@@ -429,6 +458,7 @@ export function RankingExperience({ data, currentPlayerId, initialView = "season
           <h2 className="text-xs font-black uppercase tracking-wider text-muted">Classificação</h2>
           <span className="text-[10px] font-bold text-muted">{ranking.length} jogadores</span>
         </div>
+        {ranking.length === 0 && <p className="rounded-xl border border-border bg-surface p-4 text-center text-xs text-muted">{view === "current" ? "A classificação aparecerá após as primeiras partidas encerradas." : "Ainda não há jogadores para este período."}</p>}
         {(showPodium ? ranking.slice(3) : ranking).map((entry, listIndex) => {
           const index = showPodium ? listIndex + 3 : listIndex;
           const position = index + 1;

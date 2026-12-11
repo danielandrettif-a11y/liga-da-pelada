@@ -1195,6 +1195,39 @@ async function withLeagueRankingProfiles(dataPromise: Promise<RankingExperienceD
   };
 }
 
+/** Classificação provisória das partidas concluídas da rodada aberta, sem gravar dados. */
+export async function getCurrentRoundRanking(): Promise<RankingExperienceData["currentRound"]> {
+  const [league, season] = await Promise.all([getSelectedLeague(), getActiveSeason()]);
+  if (!league || !season || season.league_id !== league.id) return null;
+  const client = await createServerClient();
+  const { data: rounds, error: roundsError } = await client.from("rounds")
+    .select("id, number, date, scoring_snapshot")
+    .eq("league_id", league.id).eq("season_id", season.id).eq("status", "active")
+    .eq("round_type", "official").order("date", { ascending: false })
+    .order("created_at", { ascending: false }).limit(1);
+  if (roundsError) throw new Error(`Não foi possível buscar a rodada atual: ${roundsError.message}`);
+  const round = rounds?.[0];
+  if (!round) return null;
+  const [{ data: rawStats, error: statsError }, { data: members, error: membersError }] = await Promise.all([
+    client.from("player_round_stats").select("*, player:player_id (*)")
+      .eq("league_id", league.id).eq("round_id", round.id),
+    client.from("league_members").select("player_id, player_profile").eq("league_id", league.id),
+  ]);
+  if (statsError || membersError) throw new Error(`Não foi possível buscar o ranking da rodada: ${(statsError || membersError)?.message}`);
+  const profiles = new Map((members || []).map((member: any) => [member.player_id, member.player_profile]));
+  const rows = (rawStats || []).map((row: any) => ({
+    ...row, player: Array.isArray(row.player) ? row.player[0] || null : row.player,
+  })).filter((row: any) => isCompetitiveProfileComplete(row.player))
+    .map((row: any) => ({ ...row, player: { ...row.player, player_profile: profiles.get(row.player_id) ?? null } })) as RankingStatsRow[];
+  const roundInfo = { id: round.id, number: round.number, date: round.date, scoringSnapshot: round.scoring_snapshot as Record<string, unknown> | null };
+  const entries = aggregateRankingRows(rows, new Map([[round.id, roundInfo]]), 1)
+    .map((entry, index): RankingEntry => ({
+      ...entry, awards: { roundMvp: 0, topScorer: 0, topAssister: 0, kingOfWins: 0 },
+      awardSeasons: [], seasonPosition: index + 1, positionChange: null,
+    }));
+  return { id: round.id, number: round.number, date: round.date, entries };
+}
+
 export async function getRankingEssentialData(): Promise<RankingExperienceData> {
   const startedAt = performance.now();
   let failed = true;
