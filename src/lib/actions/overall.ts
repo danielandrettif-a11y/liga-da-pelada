@@ -22,11 +22,19 @@ async function loadOverallHistory(client: any) {
   const league = await getSelectedLeague();
   if (!league) throw new Error("Escolha uma pelada para calcular o OVR.");
 
-  const [{ data: members, error: membersError }, { data: rounds, error: roundsError }] = await Promise.all([
+  const [{ data: members, error: membersError }, { data: roundIdsData, error: roundsError }] = await Promise.all([
     client.from("league_members")
       .select("player_profile, initial_player_profile, overall_traits, overall_seed_mode, players!inner(id, name, player_profile, initial_player_profile, overall_traits, overall_seed_mode, is_goalkeeper, is_selectable, member_category)")
       .eq("league_id", league.id),
-    client.from("rounds").select(`
+    client.from("rounds").select("id").eq("league_id", league.id).eq("round_type", "official").eq("status", "finished")
+      .order("date", { ascending: true }).order("created_at", { ascending: true }),
+  ]);
+  if (membersError) throw new Error(`Não foi possível carregar os membros da liga: ${membersError.message}`);
+  if (roundsError) throw new Error(`Não foi possível carregar o histórico: ${roundsError.message}`);
+
+  const rounds: any[] = [];
+  for (const round of roundIdsData || []) {
+    const { data, error } = await client.from("rounds").select(`
       id, number, date, created_at, round_type, status,
       player_round_stats (player_id, player_profile_locked, goals, assists, own_goals),
       matches (
@@ -37,11 +45,10 @@ async function loadOverallHistory(client: any) {
         match_goalkeepers (player_id, team_id),
         match_goalkeeper_stints (player_id, team_id, entered_elapsed_seconds, left_elapsed_seconds, selected_at)
       )
-    `).eq("league_id", league.id).eq("round_type", "official").eq("status", "finished")
-      .order("date", { ascending: true }).order("created_at", { ascending: true }),
-  ]);
-  if (membersError) throw new Error(`Não foi possível carregar os membros da liga: ${membersError.message}`);
-  if (roundsError) throw new Error(`Não foi possível carregar o histórico: ${roundsError.message}`);
+    `).eq("league_id", league.id).eq("id", round.id).eq("round_type", "official").eq("status", "finished").maybeSingle();
+    if (error) throw new Error(`Não foi possível carregar o histórico da rodada: ${error.message}`);
+    if (data) rounds.push(data);
+  }
 
   const leaguePlayers = (members || [])
     .map((member: any) => {
