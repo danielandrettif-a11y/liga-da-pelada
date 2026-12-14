@@ -60,9 +60,10 @@ export function FinishRoundButton({ roundId, roundVersion, status, canManage, re
       setLoading(false);
       return;
     }
+    if ("overallWarning" in result && result.overallWarning) window.alert(result.overallWarning);
     setOpen(false);
     setLoading(false);
-    if (result.archived) router.push("/lobby?archived=1");
+    if ("archived" in result && result.archived) router.push("/lobby?archived=1");
     else router.refresh();
   }
 

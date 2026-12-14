@@ -200,6 +200,7 @@ describe("rounds actions via API gateway", () => {
   it("routes finishRound via API when available", async () => {
     const finishRoundMock = vi.fn().mockResolvedValue({ archived: false, shouldRefreshOverall: true });
     mocks.roundApi.mockResolvedValue({ finishRound: finishRoundMock });
+    mocks.refreshFluidOverallSafely.mockResolvedValue({ success: true });
 
     const result = await finishRound(roundId, "pix@example.com", 100);
     expect(result).toEqual({ success: true, archived: false });
@@ -219,7 +220,8 @@ describe("rounds actions via API gateway", () => {
     mocks.roundApi.mockResolvedValue({ finishRound: finishRoundMock });
     mocks.refreshFluidOverallSafely.mockResolvedValue({ success: false, error: "Falha no OVR" });
 
-    await expect(finishRound(roundId, "pix@example.com", 100)).resolves.toEqual({ success: true, archived: false });
+    await expect(finishRound(roundId, "pix@example.com", 100)).resolves.toMatchObject({ success: true, archived: false, overallWarning: expect.stringContaining("OVR não foi atualizado") });
+    expect(mocks.refreshFluidOverallSafely).toHaveBeenCalledTimes(2);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/pagamentos");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
   });
