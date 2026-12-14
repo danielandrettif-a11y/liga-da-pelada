@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ChevronDown, Medal, Share2, Sparkles, Target, Trophy, X } from "@/components/icons";
+import { formatRankingRoundDate } from "@/lib/ranking";
 import type { RankingEntry } from "@/lib/ranking";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { CombatBeltBadges } from "./CombatBeltBadges";
@@ -767,7 +768,7 @@ export function RankingPlayerCardModal({ entry, position, onClose, scoringMode =
                             <div>
                               <p className="text-[10px] font-black uppercase text-foreground">Detalhamento da pontuação</p>
                               <p className="mt-0.5 text-[9px] text-muted">
-                                {r.date ? new Intl.DateTimeFormat("pt-BR").format(new Date(`${r.date}T12:00:00`)) : `Rodada ${r.roundNumber}`}
+                                {formatRankingRoundDate(r.date, r.roundNumber)}
                               </p>
                             </div>
                             <span className="font-athletic text-lg font-black text-accent">{signedPoints(r.points)} pts</span>
