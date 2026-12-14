@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { getAdminClient, getCurrentAccount } from "../auth";
 import { calculatePlayerOveralls, parseOverallFormulaConfig, type OverallPlayer, type OverallRole } from "../overall";
-import { buildOverallHistoryInput } from "../overall-history";
+import { buildOverallHistoryInput, buildPositionEvidence } from "../overall-history";
+import { calculatePositionModel } from "../overall-position-model";
 import { calculateExperimentalLineOveralls } from "../overall-v21-experiment";
 import { getSelectedLeague } from "../league-context";
 import { StatisticsApiError } from "@/modules/statistics/infrastructure/http-statistics-gateway";
@@ -71,7 +72,8 @@ async function loadOverallHistory(client: any) {
     ? await client.from("player_round_stat_overrides").select("round_id, player_id").in("round_id", roundIds).eq("override_type", "zero_points")
     : { data: [], error: null };
   if (overridesError) throw new Error(`Não foi possível carregar correções: ${overridesError.message}`);
-  return { ...buildOverallHistoryInput({ players, rounds: rounds || [], zeroPointOverrides: overrides || [] }), pendingPlayers, names: officialPlayers.map(({ id, name }) => ({ id, name })) };
+  const history = { players, rounds: rounds || [], zeroPointOverrides: overrides || [] };
+  return { ...buildOverallHistoryInput(history), positionEvidence: buildPositionEvidence(history), pendingPlayers, names: officialPlayers.map(({ id, name }) => ({ id, name })) };
 }
 
 /** Simulação temporária para administradores. Não grava nem publica notas. */
@@ -94,15 +96,18 @@ export async function getExperimentalOverallComparison() {
     (snapshots || []).map((row: any) => [row.player_id, row]),
   );
   const players = new Map(source.players.map(player => [player.id, player]));
+  const models = [1, 1.25, 1.5].map(weight => new Map(calculatePositionModel(source.players, source.positionEvidence.evidence, source.rounds.length - 1, weight).map(row => [row.playerId, row])));
   return {
     throughRoundId: source.rounds.at(-1)?.id || null,
     publishedThroughRoundId: run?.source_through_round_id || null,
+    coverage: { included: source.positionEvidence.includedMatches, excluded: source.positionEvidence.excludedMatches },
     rows: calculateExperimentalLineOveralls(source.players, source.rounds).map(row => ({
       ...row,
       name: names.get(row.playerId) || "Jogador",
       isGoalkeeper: Boolean(players.get(row.playerId)?.isGoalkeeper),
       published: published.has(row.playerId) ? Number(published.get(row.playerId)!.overall) : null,
       goalkeeper: published.has(row.playerId) ? Number(published.get(row.playerId)!.gol_overall) : null,
+      positionModels: models.map(model => model.get(row.playerId) || null),
     })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
   };
 }

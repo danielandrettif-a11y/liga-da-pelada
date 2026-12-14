@@ -5,6 +5,7 @@ import {
   type OverallResult,
 } from "./overall";
 import { calculateGoalkeeperMatchScouts, goalkeeperAtEvent } from "./goalkeeper-timeline";
+import type { PositionEvidence } from "./overall-position-model";
 
 type HistoryEvent = {
   player_id: string;
@@ -68,6 +69,63 @@ export type OverallHistorySource = {
   rounds: HistoryRound[];
   zeroPointOverrides: Array<{ round_id: string; player_id: string }>;
 };
+
+/** Só usa partidas em que a função de cada participante é inequívoca. */
+export function buildPositionEvidence(source: OverallHistorySource): {
+  evidence: PositionEvidence[];
+  includedMatches: number;
+  excludedMatches: number;
+} {
+  const known = new Set(source.players.map(player => player.id));
+  const ignored = new Set(source.zeroPointOverrides.map(item => `${item.round_id}:${item.player_id}`));
+  const rounds = source.rounds.filter(round => round.round_type === "official" && round.status === "finished")
+    .slice().sort((a, b) => a.date.localeCompare(b.date) || String(a.created_at || "").localeCompare(String(b.created_at || "")) || a.number - b.number || a.id.localeCompare(b.id));
+  const evidence: PositionEvidence[] = [];
+  let includedMatches = 0;
+  let excludedMatches = 0;
+
+  rounds.forEach((round, roundIndex) => {
+    const profiles = new Map((round.player_round_stats || []).map(stat => [stat.player_id, stat.player_profile_locked]));
+    for (const match of (round.matches || []).filter(item => item.status === "finished")) {
+      const participants = match.match_players || [];
+      const events = match.match_events || [];
+      const duration = Math.min(420, Number(match.timer_accumulated_seconds || match.duration_seconds || 420));
+      const hasSubstitution = participants.some(player => Number(player.entered_elapsed_seconds || 0) > 0 || player.left_elapsed_seconds != null);
+      const keepers = [match.team_a_id, match.team_b_id].map(team => {
+        const stints = (match.match_goalkeeper_stints || []).filter(stint => stint.team_id === team);
+        if (stints.length) {
+          const ids = [...new Set(stints.map(stint => stint.player_id))];
+          return ids.length === 1 && stints.some(stint => Number(stint.entered_elapsed_seconds || 0) === 0 && (stint.left_elapsed_seconds == null || Number(stint.left_elapsed_seconds) >= duration)) ? ids[0] : null;
+        }
+        const ids = [...new Set((match.match_goalkeepers || []).filter(keeper => keeper.team_id === team).map(keeper => keeper.player_id))];
+        return ids.length === 1 ? ids[0] : null;
+      });
+      const completeScore = events.filter(event => event.team_id === match.team_a_id).length === Number(match.score_a || 0)
+        && events.filter(event => event.team_id === match.team_b_id).length === Number(match.score_b || 0);
+      if (duration <= 0 || hasSubstitution || !completeScore || keepers.some(id => !id)) {
+        excludedMatches++;
+        continue;
+      }
+      includedMatches++;
+      for (const player of participants) {
+        if (!known.has(player.player_id) || ignored.has(`${round.id}:${player.player_id}`)) continue;
+        const goalkeeper = keepers.includes(player.player_id);
+        const profile = profiles.get(player.player_id);
+        evidence.push({
+          playerId: player.player_id, roundId: round.id, roundIndex,
+          profile: profile === "offensive" || profile === "defensive" ? profile : null,
+          lineSeconds: goalkeeper ? 0 : duration,
+          goalkeeperSeconds: goalkeeper ? duration : 0,
+          goals: goalkeeper ? 0 : events.filter(event => !event.is_own_goal && event.player_id === player.player_id).length,
+          assists: goalkeeper ? 0 : events.filter(event => !event.is_own_goal && event.assist_player_id === player.player_id).length,
+          lineConceded: goalkeeper ? 0 : player.team_id === match.team_a_id ? Number(match.score_b || 0) : Number(match.score_a || 0),
+          goalkeeperConceded: goalkeeper ? player.team_id === match.team_a_id ? Number(match.score_b || 0) : Number(match.score_a || 0) : 0,
+        });
+      }
+    }
+  });
+  return { evidence, includedMatches, excludedMatches };
+}
 
 const MAX_MATCH_SECONDS = 420;
 
