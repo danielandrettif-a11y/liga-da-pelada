@@ -1360,7 +1360,7 @@ export async function finishRound(roundId: string, paymentPix: string, paymentTo
       revalidatePath("/cartola", "layout");
       revalidateTag("rounds", "max");
       revalidateTag("ranking", "max");
-      return { success: true, archived: result.archived, overallWarning };
+      return { success: true, archived: result.archived, ...(overallWarning ? { overallWarning } : {}) };
     }
 
     const { data: scopedRound } = await client.from("rounds").select("id")
@@ -1476,7 +1476,7 @@ export async function finishRound(roundId: string, paymentPix: string, paymentTo
     revalidatePath("/cartola", "layout");
     revalidateTag("rounds", "max");
     revalidateTag("ranking", "max");
-    return { success: true, archived, overallWarning };
+    return { success: true, archived, ...(overallWarning ? { overallWarning } : {}) };
   } catch (err: any) {
     console.error("Erro ao encerrar rodada:", err);
     return { success: false, error: err.message };
