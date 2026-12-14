@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getAdminClient, getCurrentAccount } from "../auth";
 import { calculatePlayerOveralls, parseOverallFormulaConfig, type OverallPlayer, type OverallRole } from "../overall";
 import { buildOverallHistoryInput } from "../overall-history";
+import { calculateExperimentalLineOveralls } from "../overall-v21-experiment";
 import { getSelectedLeague } from "../league-context";
 import { StatisticsApiError } from "@/modules/statistics/infrastructure/http-statistics-gateway";
 import { getStatisticsApiSession } from "@/modules/statistics/infrastructure/statistics-api-session";
@@ -70,7 +71,40 @@ async function loadOverallHistory(client: any) {
     ? await client.from("player_round_stat_overrides").select("round_id, player_id").in("round_id", roundIds).eq("override_type", "zero_points")
     : { data: [], error: null };
   if (overridesError) throw new Error(`Não foi possível carregar correções: ${overridesError.message}`);
-  return { ...buildOverallHistoryInput({ players, rounds: rounds || [], zeroPointOverrides: overrides || [] }), pendingPlayers };
+  return { ...buildOverallHistoryInput({ players, rounds: rounds || [], zeroPointOverrides: overrides || [] }), pendingPlayers, names: officialPlayers.map(({ id, name }) => ({ id, name })) };
+}
+
+/** Simulação temporária para administradores. Não grava nem publica notas. */
+export async function getExperimentalOverallComparison() {
+  const client = await getAdminClient();
+  const league = await getSelectedLeague();
+  if (!client || !league || league.role !== "admin") throw new Error("Somente administradores podem consultar esta comparação.");
+  const database = client as any;
+  const source = await loadOverallHistory(database);
+  const { data: run, error: runError } = await database.from("overall_calculation_runs")
+    .select("id, source_through_round_id").eq("league_id", league.id).eq("status", "published")
+    .order("published_at", { ascending: false }).limit(1).maybeSingle();
+  if (runError) throw new Error(`Não foi possível carregar o OVR publicado: ${runError.message}`);
+  const { data: snapshots, error: snapshotsError } = run
+    ? await database.from("player_overall_snapshots").select("player_id, overall, gol_overall").eq("calculation_run_id", run.id)
+    : { data: [], error: null };
+  if (snapshotsError) throw new Error(`Não foi possível carregar as notas publicadas: ${snapshotsError.message}`);
+  const names = new Map(source.names.map(player => [player.id, player.name]));
+  const published = new Map<string, { overall: number; gol_overall: number }>(
+    (snapshots || []).map((row: any) => [row.player_id, row]),
+  );
+  const players = new Map(source.players.map(player => [player.id, player]));
+  return {
+    throughRoundId: source.rounds.at(-1)?.id || null,
+    publishedThroughRoundId: run?.source_through_round_id || null,
+    rows: calculateExperimentalLineOveralls(source.players, source.rounds).map(row => ({
+      ...row,
+      name: names.get(row.playerId) || "Jogador",
+      isGoalkeeper: Boolean(players.get(row.playerId)?.isGoalkeeper),
+      published: published.has(row.playerId) ? Number(published.get(row.playerId)!.overall) : null,
+      goalkeeper: published.has(row.playerId) ? Number(published.get(row.playerId)!.gol_overall) : null,
+    })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
+  };
 }
 
 type PositionMap = Record<OverallRole, number>;
@@ -96,7 +130,11 @@ export async function getOverallShadowAdminData(): Promise<OverallShadowAdminDat
   if (session) {
     const league = await getSelectedLeague();
     if (!league) return null;
-    return session.gateway.getOverallShadowAdminData(league.id);
+    try {
+      return await session.gateway.getOverallShadowAdminData(league.id);
+    } catch (error) {
+      if (!(error instanceof StatisticsApiError) || error.statusCode !== 404) throw error;
+    }
   }
   const client = await getAdminClient();
   const league = await getSelectedLeague();
@@ -170,9 +208,13 @@ export async function recalculateOverallShadow() {
   if (session) {
     const league = await getSelectedLeague();
     if (!league) return { success: false, error: "Escolha uma pelada para calcular o OVR." };
-    const result = await session.gateway.recalculateOverallShadow(league.id);
-    if (result.success) revalidatePath("/admin/overall");
-    return result;
+    try {
+      const result = await session.gateway.recalculateOverallShadow(league.id);
+      if (result.success) revalidatePath("/admin/overall");
+      return result;
+    } catch (error) {
+      if (!(error instanceof StatisticsApiError) || error.statusCode !== 404) throw error;
+    }
   }
   return recalculateOverallFromDatabase();
 }
@@ -222,6 +264,7 @@ export async function publishOverallShadow(runId: string) {
   if (session) {
     const league = await getSelectedLeague();
     if (!league) return { success: false, error: "Escolha uma pelada para publicar o OVR." };
+    try {
     const result = await session.gateway.publishOverallShadow(league.id, runId);
     if (result.success) {
       revalidatePath("/admin/overall");
@@ -233,6 +276,9 @@ export async function publishOverallShadow(runId: string) {
       revalidatePath("/admin", "layout");
     }
     return result;
+    } catch (error) {
+      if (!(error instanceof StatisticsApiError) || error.statusCode !== 404) throw error;
+    }
   }
   return publishOverallFromDatabase(runId);
 }

@@ -1344,8 +1344,11 @@ export async function finishRound(roundId: string, paymentPix: string, paymentTo
         expenseItemIds: options?.expenseItemIds || [],
         ...(options?.expectedVersion ? { expectedVersion: options.expectedVersion } : {}),
       }));
+      let overallWarning: string | undefined;
       if (result.shouldRefreshOverall) {
-        await refreshFluidOverallSafely(`fechamento da rodada ${roundId}`);
+        let refresh = await refreshFluidOverallSafely(`fechamento da rodada ${roundId}`);
+        if (!refresh.success) refresh = await refreshFluidOverallSafely(`nova tentativa após fechamento da rodada ${roundId}`);
+        if (!refresh.success) overallWarning = "A rodada foi encerrada e os pagamentos foram registrados, mas o OVR não foi atualizado. Consulte a administração do OVR para recalcular.";
       }
       if (result.archived) revalidatePath("/lobby");
       revalidatePath(`/rodadas/${roundId}`);
@@ -1357,7 +1360,7 @@ export async function finishRound(roundId: string, paymentPix: string, paymentTo
       revalidatePath("/cartola", "layout");
       revalidateTag("rounds", "max");
       revalidateTag("ranking", "max");
-      return { success: true, archived: result.archived };
+      return { success: true, archived: result.archived, overallWarning };
     }
 
     const { data: scopedRound } = await client.from("rounds").select("id")
@@ -1444,8 +1447,11 @@ export async function finishRound(roundId: string, paymentPix: string, paymentTo
       }
     }
 
+    let overallWarning: string | undefined;
     if (!fantasyTest && originalRound.status !== "finished") {
-      await refreshFluidOverallSafely(`fechamento da rodada ${roundId}`);
+      let refresh = await refreshFluidOverallSafely(`fechamento da rodada ${roundId}`);
+      if (!refresh.success) refresh = await refreshFluidOverallSafely(`nova tentativa após fechamento da rodada ${roundId}`);
+      if (!refresh.success) overallWarning = "A rodada foi encerrada e os pagamentos foram registrados, mas o OVR não foi atualizado. Consulte a administração do OVR para recalcular.";
     }
 
     let archived = false;
@@ -1470,7 +1476,7 @@ export async function finishRound(roundId: string, paymentPix: string, paymentTo
     revalidatePath("/cartola", "layout");
     revalidateTag("rounds", "max");
     revalidateTag("ranking", "max");
-    return { success: true, archived };
+    return { success: true, archived, overallWarning };
   } catch (err: any) {
     console.error("Erro ao encerrar rodada:", err);
     return { success: false, error: err.message };
