@@ -115,6 +115,18 @@ export type RankingExperienceData = {
 export type RankingFilter = "general" | "pointsDef" | "pointsAta" | "legacy" | "goals" | "assists" | "wins" | "winRate" | "awards" | "overall" | "overallDef" | "overallAlaMei" | "overallAta" | "overallGol";
 export type RankingView = "season" | "month" | "latest" | "current";
 
+/** Datas de rodada podem chegar como YYYY-MM-DD ou como timestamp ISO da API. */
+export function formatRankingRoundDate(value: string | null | undefined, roundNumber: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(value || "");
+  if (!match) return `Rodada ${roundNumber}`;
+  const [, year, month, day] = match;
+  const date = new Date(`${year}-${month}-${day}T12:00:00Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== `${year}-${month}-${day}`) {
+    return `Rodada ${roundNumber}`;
+  }
+  return `${day}/${month}/${year}`;
+}
+
 export function roundRankingPoints(value: number) {
   return Math.round(Number(value || 0) * 100) / 100;
 }
