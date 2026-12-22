@@ -92,6 +92,28 @@ describe("manage-matches application layer", () => {
     expect(deleted.roundId).toBe(roundId);
   });
 
+  it("starts the timer and saves extra time when alert scheduling fails", async () => {
+    const repo = createMockRepository();
+    const startedAt = "2026-10-29T10:00:00.000Z";
+    vi.mocked(repo.updateMatchTimer).mockResolvedValue({ timerStartedAt: startedAt, timerAccumulatedSeconds: 15 });
+    vi.mocked(repo.getMatchTimerState).mockResolvedValue({
+      status: "live", durationSeconds: 420, accumulatedSeconds: 15, startedAt,
+    });
+    const scheduler = {
+      schedule: vi.fn().mockRejectedValue(new Error("Scheduler unavailable")),
+    };
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await expect(updateMatchTimer(matchId, "start", leagueId, actor, repo, scheduler))
+        .resolves.toEqual({ timerStartedAt: startedAt, timerAccumulatedSeconds: 15 });
+      await expect(addMatchExtraTime(matchId, 60, leagueId, actor, repo, scheduler))
+        .resolves.toEqual({ newDuration: 480 });
+      expect(repo.setMatchDuration).toHaveBeenCalledWith(matchId, 480, leagueId, actor);
+    } finally {
+      warning.mockRestore();
+    }
+  });
+
   it("handles timer actions", async () => {
     const repo = createMockRepository();
     const scheduler = { schedule: vi.fn().mockResolvedValue(undefined) };

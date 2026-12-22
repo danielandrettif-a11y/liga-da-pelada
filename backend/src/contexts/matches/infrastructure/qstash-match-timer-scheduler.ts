@@ -34,6 +34,7 @@ export function qstashMatchTimerScheduler(configuration: SchedulerConfiguration)
         const runAt = Math.ceil((Date.now() + secondsUntil(input, threshold) * 1000) / 1000);
         const response = await fetch(`${qstashUrl}/v2/publish/${destination}`, {
           method: "POST",
+          signal: AbortSignal.timeout(5000),
           headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",

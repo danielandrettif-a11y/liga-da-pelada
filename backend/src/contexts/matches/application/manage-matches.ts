@@ -324,22 +324,38 @@ export function undoLastMatchSubstitution(substitutionId: string, matchId: strin
   );
 }
 
+async function scheduleTimerAlerts(
+  scheduler: MatchTimerScheduler,
+  input: Parameters<MatchTimerScheduler["schedule"]>[0],
+) {
+  try {
+    await scheduler.schedule(input);
+  } catch (error) {
+    console.warn("Falha ao agendar alertas do cronômetro:", input.matchId, error);
+  }
+}
+
 export async function updateMatchTimer(matchId: string, action: string, leagueId: string, actor: Actor, repository: MatchRepository, scheduler: MatchTimerScheduler) {
   const validatedAction = validateTimerAction(action);
   const validatedMatchId = parseMatchUuid(matchId, "Partida");
   const validatedLeagueId = parseMatchUuid(leagueId, "Pelada");
-  let startedAt: string | null = null;
-  if (validatedAction === "start") {
-    const state = await repository.getMatchTimerState(validatedMatchId, validatedLeagueId, actor);
-    startedAt = new Date().toISOString();
-    await scheduler.schedule({
+  if (validatedAction === "pause") {
+    return repository.updateMatchTimer(validatedMatchId, validatedAction, null, validatedLeagueId, actor);
+  }
+
+  const state = await repository.getMatchTimerState(validatedMatchId, validatedLeagueId, actor);
+  const timer = await repository.updateMatchTimer(
+    validatedMatchId, validatedAction, new Date().toISOString(), validatedLeagueId, actor,
+  );
+  if (timer.timerStartedAt) {
+    await scheduleTimerAlerts(scheduler, {
       matchId: validatedMatchId,
       durationSeconds: state.durationSeconds,
-      accumulatedSeconds: state.accumulatedSeconds,
-      startedAt,
+      accumulatedSeconds: timer.timerAccumulatedSeconds ?? state.accumulatedSeconds,
+      startedAt: timer.timerStartedAt,
     });
   }
-  return repository.updateMatchTimer(validatedMatchId, validatedAction, startedAt, validatedLeagueId, actor);
+  return timer;
 }
 
 export function resetMatchTimer(matchId: string, leagueId: string, actor: Actor, repository: MatchRepository) {
@@ -352,15 +368,16 @@ export async function addMatchExtraTime(matchId: string, extraSeconds: number, l
   const validatedLeagueId = parseMatchUuid(leagueId, "Pelada");
   const state = await repository.getMatchTimerState(validatedMatchId, validatedLeagueId, actor);
   const newDuration = Math.max(60, state.durationSeconds + validatedSeconds);
+  const result = await repository.setMatchDuration(validatedMatchId, newDuration, validatedLeagueId, actor);
   if (state.startedAt) {
-    await scheduler.schedule({
+    await scheduleTimerAlerts(scheduler, {
       matchId: validatedMatchId,
       durationSeconds: newDuration,
       accumulatedSeconds: state.accumulatedSeconds,
       startedAt: state.startedAt,
     });
   }
-  return repository.setMatchDuration(validatedMatchId, newDuration, validatedLeagueId, actor);
+  return result;
 }
 
 export function notifyMatchTimerThreshold(matchId: string, threshold: string, leagueId: string, actor: Actor, repository: MatchRepository) {

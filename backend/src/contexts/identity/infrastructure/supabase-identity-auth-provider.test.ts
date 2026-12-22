@@ -36,6 +36,17 @@ describe("supabaseIdentityAuthProvider", () => {
       .toEqual({ auth_code: "code", code_verifier: "v".repeat(56) });
   });
 
+  it("accepts a top-level signup user while email confirmation is pending", async () => {
+    const fetcher = vi.fn().mockResolvedValue(json({ id: userId, identities: [{}] }));
+    const provider = supabaseIdentityAuthProvider("http://auth", "http://public", "key", fetcher as typeof fetch);
+
+    await expect(provider.signup({
+      email: "user@example.com", password: "password-123", name: "Matheus Nogueira",
+      redirectTo: "https://app.example/auth/callback", codeChallenge: "c".repeat(43),
+    })).resolves.toEqual({ userId, session: null, identitiesCount: 1 });
+    expect(JSON.parse(String(fetcher.mock.calls[0][1].body)).data).toEqual({ name: "Matheus Nogueira" });
+  });
+
   it("logs in, updates the password and revokes the global session", async () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(json(sessionPayload))

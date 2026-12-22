@@ -5,7 +5,7 @@ import type {
 } from "../application/manage-authentication.js";
 
 type AuthUser = { id?: unknown; identities?: unknown };
-type AuthPayload = {
+type AuthPayload = AuthUser & {
   access_token?: unknown;
   refresh_token?: unknown;
   user?: AuthUser | null;
@@ -49,6 +49,11 @@ function translateFailure(operation: string, status: number, payload: AuthPayloa
   }
   if (operation === "signup" && /already registered|already exists|user_already_exists/i.test(`${details.code} ${details.message}`)) {
     return new IdentityAuthProviderError("Este e-mail já possui uma conta.", 409, details.code);
+  }
+  if (operation === "signup" && status >= 500 && /sending confirmation email/i.test(details.message)) {
+    return new IdentityAuthProviderError(
+      "Não foi possível enviar o e-mail de confirmação agora. Tente novamente mais tarde.", 503, details.code,
+    );
   }
   if (status === 429) {
     return new IdentityAuthProviderError("Muitas tentativas. Aguarde alguns minutos e tente novamente.", 429, details.code);
@@ -126,8 +131,9 @@ export function supabaseIdentityAuthProvider(
         code_challenge: input.codeChallenge,
         code_challenge_method: "s256",
       }, undefined, input.redirectTo);
-      const userId = parseUserId(payload.user?.id);
-      const identities = payload.user?.identities;
+      const user = payload.user ?? payload;
+      const userId = parseUserId(user.id);
+      const identities = user.identities;
       const identitiesCount = Array.isArray(identities) ? identities.length : null;
       const session = typeof payload.access_token === "string" && typeof payload.refresh_token === "string"
         ? { accessToken: payload.access_token, refreshToken: payload.refresh_token }

@@ -64,6 +64,7 @@ async function scheduleTimerAlert(
   const runAt = Math.ceil((Date.now() + secondsUntil(input, threshold) * 1000) / 1000);
   const response = await fetch(`${getQStashPublishUrl()}/${destination}`, {
     method: "POST",
+    signal: AbortSignal.timeout(5000),
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
