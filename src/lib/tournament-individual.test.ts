@@ -7,7 +7,8 @@ describe("pontuação individual do torneio", () => {
      events:[{playerId:"x",assistPlayerId:"y",ownGoal:false},{playerId:"z",assistPlayerId:null,ownGoal:true}] }], ["x","y","bench"]);
    expect(rows.find(p => p.playerId === "x")?.points).toBe(14);
    expect(rows.find(p => p.playerId === "y")?.points).toBe(12);
-   expect(rows.find(p => p.playerId === "z")?.points).toBe(0);
+   expect(rows.find(p => p.playerId === "z")?.points).toBe(-1);
+   expect(rows.find(p => p.playerId === "z")?.goalsAgainst).toBe(1);
    expect(rows.some(p => p.playerId === "n")).toBe(false);
    expect(rows.find(p => p.playerId === "bench")?.points).toBe(4);
  });

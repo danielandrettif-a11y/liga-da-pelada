@@ -47,7 +47,7 @@ export function validateExtraSeconds(seconds: number): number {
 }
 
 export function validateGoalCorrectionConfirmation(confirmation: string): void {
-  if (!confirmation || confirmation.trim().toUpperCase() !== "CONFIRMAR") {
+  if (!["CONFIRMAR", "EDITAR"].includes(confirmation?.trim().toUpperCase())) {
     throw new MatchValidationError("Digite CONFIRMAR para autorizar a correção do gol.");
   }
 }

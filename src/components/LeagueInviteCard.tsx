@@ -64,7 +64,7 @@ export async function LeagueInviteCard({
       ))}
     </div>
   ) : (
-    <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-3 text-xs text-muted">
+    <div className="flex items-center gap-2 rounded-xl bg-black/20 p-3 text-xs text-muted">
       <ShieldCheck className="size-4 shrink-0 text-accent" />
       Nenhum pedido aguardando aprovação.
     </div>
@@ -108,7 +108,7 @@ export async function LeagueInviteCard({
     );
   }
 
-  return <div className="rounded-2xl border border-accent/25 bg-accent/5 p-4">
+  return <div className={`rounded-2xl bg-accent/5 p-4 ${league.isTournamentMode ? "" : "border border-accent/25"}`}>
     <p className="text-sm font-bold text-white">Convide para {league.name}</p>
     <p className="mb-3 mt-1 text-pretty text-xs text-muted">Copie o link e aprove os pedidos de entrada sem sair desta página.</p>
     <CopyLeagueInvite token={token} name={league.name} />

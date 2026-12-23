@@ -1,3 +1,4 @@
+import { getSelectedLeague } from "@/lib/league-context";
 import { notFound, redirect } from "next/navigation";
 import { MatchCreator } from "@/components/MatchCreator";
 import { getCurrentAccount } from "@/lib/auth";
@@ -16,5 +17,5 @@ export default async function FinalPage({ params }: { params: Promise<{ id: stri
   if (existingFinal) redirect(`/partidas/${existingFinal[0]}`);
   const [first, second] = tournament.finalists;
   if (first === second || ![first, second].every((teamId) => round.teams.some((team: { id: string }) => team.id === teamId))) notFound();
-  return <MatchCreator round={round} initialTeamIds={[first, second]} finalPresentation />;
+  return <MatchCreator tournamentMode={Boolean((await getSelectedLeague())?.isTournamentMode)} round={round} initialTeamIds={[first, second]} finalPresentation />;
 }

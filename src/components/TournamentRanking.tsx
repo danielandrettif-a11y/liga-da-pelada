@@ -88,7 +88,7 @@ export async function TournamentRanking({ individual = false }: { individual?: b
     ["🥅", "Gols no torneio", "Bola na rede até agora", `${totalGoals} em ${matches.length} partidas`],
   ];
   return <main className="mx-auto max-w-3xl space-y-5">
-    <header className="rounded-3xl border border-accent/30 bg-gradient-to-br from-accent/15 to-surface p-5">
+    <header className="rounded-3xl bg-gradient-to-br from-accent/15 to-surface p-5">
       <p className="text-xs font-black uppercase tracking-widest text-accent">Estatísticas</p>
       <h1 className="mt-1 font-athletic text-3xl font-black uppercase">Ranking do torneio</h1>
       <p className="mt-1 text-sm text-muted">{league.name}</p>
@@ -112,11 +112,23 @@ export async function TournamentRanking({ individual = false }: { individual?: b
             <div className="min-w-0 flex-1"><p className="truncate text-sm font-black">{name} {row.champion && <span title="Campeão">🏆</span>}</p><p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-muted">{top ? "Na liderança" : `${i + 1}º lugar`}</p></div>
             <div className="shrink-0 text-right"><p className="font-athletic text-3xl font-black leading-none text-accent">{row.points}</p><p className="mt-0.5 text-[9px] font-black uppercase text-muted">pontos</p></div>
           </div>
-          <div className="mt-3 grid grid-cols-4 gap-1.5 border-t border-white/10 pt-3">{[["⚽",row.goals,"Gols"],["👟",row.assists,"Assistências"],["🛡️",row.cleanSheets,"Sem sofrer"],["🏆",row.wins,"Vitórias"]].map(([icon,value,label]) => <div key={String(label)} className="min-w-0 rounded-lg bg-background/70 px-1 py-2 text-center"><span aria-hidden="true" className="text-sm">{icon}</span><span className="ml-1 text-xs font-black">{value}</span><span className="mt-1 block truncate text-[9px] font-semibold text-muted">{label}</span></div>)}</div>
+          <div className="mt-3 grid grid-cols-5 gap-1.5 border-t border-white/10 pt-3">{[["⚽",row.goals,"Gols"],["👟",row.assists,"Assistências"],["🛡️",row.cleanSheets,"Sem sofrer"],["🏆",row.wins,"Vitórias"],["🥅",row.goalsAgainst,"Sofridos (−1)"]].map(([icon,value,label]) => <div key={String(label)} className="min-w-0 rounded-lg bg-background/70 px-1 py-2 text-center"><span aria-hidden="true" className="text-sm">{icon}</span><span className="ml-1 text-xs font-black">{value}</span><span className="mt-1 block truncate text-[9px] font-semibold text-muted">{label}</span></div>)}</div>
         </li>;
       })}</ol> : <div className="rounded-2xl border border-dashed border-border bg-surface p-6 text-center"><span aria-hidden="true" className="text-3xl">⚽</span><p className="mt-3 text-sm font-black">O jogo ainda vai começar</p><p className="mt-1 text-xs text-muted">O ranking aparece após a primeira partida concluída.</p></div>}
-    </section> : <><section className="overflow-hidden rounded-2xl border border-border bg-surface">
-      <h2 className="p-4 text-sm font-black uppercase">Classificação</h2>
+    </section> : <><section className="rounded-2xl bg-surface">
+      <div className="flex items-center gap-2 p-4">
+        <h2 className="text-sm font-black uppercase">Classificação</h2>
+        <details className="relative">
+          <summary aria-label="Critérios de desempate" className="grid size-8 cursor-pointer list-none place-items-center rounded-full border border-accent/30 text-sm font-black text-accent [&::-webkit-details-marker]:hidden">i</summary>
+          <div className="absolute left-0 top-full z-20 mt-2 w-48 rounded-xl bg-background p-3 text-xs shadow-xl ring-1 ring-border">
+            <p className="mb-2 font-black">Critérios de desempate</p>
+            <ol className="list-decimal space-y-1 pl-4 text-muted">
+              <li>Saldo de gols</li><li>Confronto direto entre os empatados</li><li>Vitórias</li>
+              <li>Gols marcados</li><li>Menos gols sofridos</li><li>Ordem do sorteio</li>
+            </ol>
+          </div>
+        </details>
+      </div>
       <div className="overflow-x-auto"><table className="w-full text-center text-xs">
         <thead className="bg-background/40 text-muted"><tr>{["Time", "J", "V", "E", "D", "GP", "GC", "SG", "Pts"].map((label) => <th key={label} className="p-2 first:text-left" scope="col">{label}</th>)}</tr></thead>
         <tbody>{standings.map((row, index) => { const team = teams.get(row.teamId); return <tr key={row.teamId} className="border-t border-border">

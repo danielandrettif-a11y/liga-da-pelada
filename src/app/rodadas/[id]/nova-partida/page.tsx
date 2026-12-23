@@ -1,3 +1,4 @@
+import { getSelectedLeague } from "@/lib/league-context";
 import { getRoundMatchSetup } from "@/lib/actions/rounds";
 import { notFound } from "next/navigation";
 import { MatchCreator } from "@/components/MatchCreator";
@@ -26,7 +27,7 @@ export default async function NovaPartidaPage({
     ? [a, b] as [string, string] : undefined;
 
   return (
-    <MatchCreator
+    <MatchCreator tournamentMode={Boolean((await getSelectedLeague())?.isTournamentMode)}
       round={round}
       initialTeamIds={initialTeamIds}
       draftStorageKey={account.user && !initialTeamIds ? `match-draft:${account.user.id}:${round.league_id}:${round.id}:${round.matches?.length || 0}` : undefined}

@@ -42,6 +42,7 @@ describe("match domain validations", () => {
   it("validates goal correction confirmation", () => {
     expect(() => validateGoalCorrectionConfirmation("CONFIRMAR")).not.toThrow();
     expect(() => validateGoalCorrectionConfirmation("confirmar")).not.toThrow();
+    expect(() => validateGoalCorrectionConfirmation("EDITAR")).not.toThrow();
     expect(() => validateGoalCorrectionConfirmation("nao")).toThrow(MatchValidationError);
   });
 });

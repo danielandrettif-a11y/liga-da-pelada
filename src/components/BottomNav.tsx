@@ -20,6 +20,7 @@ export function BottomNav({
   featureTier,
   tournamentMode = false,
   tournamentStarted = false,
+  tournamentHref = "/convocacao",
   hasOpenCallup,
   hasPendingPayment,
   canAccessCollective,
@@ -31,6 +32,7 @@ export function BottomNav({
   featureTier: "quick" | "basic" | "complete";
   tournamentMode?: boolean;
   tournamentStarted?: boolean;
+  tournamentHref?: string;
   hasOpenCallup: boolean;
   hasPendingPayment: boolean;
   canAccessCollective: boolean;
@@ -78,7 +80,7 @@ export function BottomNav({
       ? { href: "/pagamentos", label: "Transfermarket", icon: ArrowLeftRight, notification: hasPendingPayment }
       : null;
   const contextualItems = tournamentMode
-    ? [NAV_ITEMS[0], (tournamentStarted ? NAV_ITEMS[2] : { href: "/convocacao", label: "Convocação", icon: Flag, notification: false }), NAV_ITEMS[3], NAV_ITEMS[5]]
+    ? [NAV_ITEMS[0], { href: tournamentHref, label: "Torneio", icon: Flag, notification: false }, ...(tournamentStarted ? [NAV_ITEMS[2]] : []), NAV_ITEMS[3], NAV_ITEMS[5]]
     : featureTier === "quick"
     ? [...(roundFlowItem ? [roundFlowItem] : []), NAV_ITEMS[4], NAV_ITEMS[5]]
     : [
@@ -107,7 +109,7 @@ export function BottomNav({
           const isCurrentRoute =
             itemPath === "/"
               ? pathname === "/"
-              : pathname.startsWith(itemPath);
+              : pathname === itemPath || pathname.startsWith(`${itemPath}/`) || (item.label === "Torneio" && pathname.startsWith("/partidas/"));
 
           const isPending = pendingHref === item.href;
           const isActive = pendingHref ? isPending : isCurrentRoute;

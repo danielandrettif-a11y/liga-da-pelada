@@ -17,6 +17,7 @@ type MatchCreatorProps = {
   round: any;
   initialTeamIds?: [string, string];
   quickStart?: boolean;
+  tournamentMode?: boolean;
   finalPresentation?: boolean;
   embedded?: boolean;
   onCancel?: () => void;
@@ -34,6 +35,7 @@ export function MatchCreator({
   round,
   initialTeamIds,
   quickStart = false,
+  tournamentMode = false,
   finalPresentation = false,
   embedded = false,
   onCancel,
@@ -49,6 +51,7 @@ export function MatchCreator({
   const [provisionalNow, setProvisionalNow] = useState(() => Date.now());
   const [confirmedMatchId, setConfirmedMatchId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [missingGoalkeeper, setMissingGoalkeeper] = useState<string | null>(null);
   const [replacementByAbsent, setReplacementByAbsent] = useState<Record<string, string>>({});
   const [structuralLoanOverrideBySlot, setStructuralLoanOverrideBySlot] = useState<Record<string, string>>({});
   const [declinedStructuralPlayerIds, setDeclinedStructuralPlayerIds] = useState<string[]>([]);
@@ -292,7 +295,9 @@ export function MatchCreator({
         const fixedPlayerId = fixedGoalkeeperByTeam[teamId];
         const validFixedPlayerId = eligible.some((player: any) => player.id === fixedPlayerId) ? fixedPlayerId : "";
         const keepsManualChoice = !forcedReplacementId && !validFixedPlayerId && currentMode === "manual" && eligible.some((player: any) => player.id === currentPlayerId);
-        const nextPlayerId = forcedReplacementId || validFixedPlayerId || (keepsManualChoice ? currentPlayerId : suggested?.id || currentPlayerId || "");
+        const nextPlayerId = tournamentMode
+          ? validFixedPlayerId || (currentMode === "manual" && eligible.some((player: any) => player.id === currentPlayerId) ? currentPlayerId : "")
+          : forcedReplacementId || validFixedPlayerId || (keepsManualChoice ? currentPlayerId : suggested?.id || currentPlayerId || "");
         next[teamId] = nextPlayerId;
         if (nextPlayerId !== currentPlayerId) changed = true;
       }
@@ -302,13 +307,13 @@ export function MatchCreator({
       const next: Record<string, "bq" | "manual"> = {};
       let changed = false;
       for (const teamId of selectedTeamIds) {
-        const nextMode = forcedAbsenceGoalkeeperByTeam.has(teamId) ? "bq" : current[teamId] || "bq";
+        const nextMode = tournamentMode ? "manual" : forcedAbsenceGoalkeeperByTeam.has(teamId) ? "bq" : current[teamId] || "bq";
         next[teamId] = nextMode;
         if (nextMode !== current[teamId]) changed = true;
       }
       return changed ? next : current;
     });
-  }, [selectedTeamIds, bqGoalkeeperSuggestionByTeam, eligibleGoalkeepersByTeam, goalkeeperModeByTeam, forcedAbsenceGoalkeeperByTeam, fixedGoalkeeperByTeam]);
+  }, [selectedTeamIds, bqGoalkeeperSuggestionByTeam, eligibleGoalkeepersByTeam, goalkeeperModeByTeam, forcedAbsenceGoalkeeperByTeam, fixedGoalkeeperByTeam, tournamentMode]);
 
   useEffect(() => {
     setCaptainByTeam(Object.fromEntries(
@@ -409,7 +414,13 @@ export function MatchCreator({
       return;
     }
     if (!goalkeeperByTeam[teamAId] || !goalkeeperByTeam[teamBId]) {
-      setError("Escolha o goleiro de cada time antes de apitar.");
+      if (tournamentMode) {
+        const teamId = !goalkeeperByTeam[teamAId] ? teamAId : teamBId;
+        setMissingGoalkeeper(teamId);
+        const field = document.getElementById(`goalkeeper-choice-${teamId}`);
+        field?.focus({ preventScroll: true });
+        field?.scrollIntoView({ block: "center" });
+      } else setError("Escolha o goleiro de cada time antes de apitar.");
       return;
     }
 
@@ -574,7 +585,7 @@ export function MatchCreator({
     const suggested = bqGoalkeeperSuggestionByTeam[teamId];
     const fixedPlayerId = fixedGoalkeeperByTeam[teamId];
     const fixedEligible = (eligibleGoalkeepersByTeam[teamId] || []).some((player: any) => player.id === fixedPlayerId);
-    const forced = forcedAbsenceGoalkeeperByTeam.has(teamId);
+    const forced = !tournamentMode && forcedAbsenceGoalkeeperByTeam.has(teamId);
     const selectedId = goalkeeperByTeam[teamId] || "";
     const borrowedGoalkeeper = Boolean(selectedId && playerTeamById.get(selectedId) !== teamId);
     return (
@@ -590,15 +601,20 @@ export function MatchCreator({
             disabled={managementLoading || forced || (!fixedPlayerId && (!selectedId || borrowedGoalkeeper))}
             aria-pressed={Boolean(fixedPlayerId)}
             aria-label={fixedPlayerId ? `Desfixar goleiro do ${team.name}` : `Fixar goleiro do ${team.name} para esta rodada`}
-            title={fixedPlayerId ? "Toque para voltar ao rodízio" : "Manter este goleiro nas próximas partidas da rodada"}
+            title={fixedPlayerId ? "Desfixar goleiro" : "Manter este goleiro nas próximas partidas da rodada"}
             className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-[10px] font-black transition-colors disabled:opacity-40 ${fixedPlayerId ? "border-cyan-300/60 bg-cyan-300/20 text-cyan-100" : "border-border bg-background text-muted"}`}
           >
             🧤 {fixedPlayerId ? "Fixo" : "Fixar"}
           </button>
         </div>
         <select
-          value={fixedEligible && !forced ? fixedPlayerId : goalkeeperModeByTeam[teamId] === "bq" && suggested ? "__bq_rotation__" : selectedId}
+          id={`goalkeeper-choice-${teamId}`}
+          required={tournamentMode}
+          aria-invalid={missingGoalkeeper === teamId || undefined}
+          aria-describedby={missingGoalkeeper === teamId ? `goalkeeper-error-${teamId}` : undefined}
+          value={fixedEligible && !forced ? fixedPlayerId : !tournamentMode && goalkeeperModeByTeam[teamId] === "bq" && suggested ? "__bq_rotation__" : selectedId}
           onChange={(event) => {
+            setMissingGoalkeeper(null);
             const useRotation = event.target.value === "__bq_rotation__";
             setGoalkeeperByTeam((current) => ({ ...current, [teamId]: useRotation ? suggested?.id || "" : event.target.value }));
             setGoalkeeperModeByTeam((current) => ({ ...current, [teamId]: useRotation ? "bq" : "manual" }));
@@ -607,22 +623,23 @@ export function MatchCreator({
           aria-label={`Escolher goleiro do ${team.name}`}
           className="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm font-bold text-foreground outline-none focus:border-accent disabled:opacity-75"
         >
-          {suggested && !fixedEligible && (
+          {!tournamentMode && suggested && !fixedEligible && (
             <option value="__bq_rotation__">{forced ? "Substituto" : "Rodízio"} · {suggested.name}</option>
           )}
-          {!suggested && !selectedId && <option value="">Escolha o goleiro</option>}
+          {tournamentMode ? <option value="">Selecionar</option> : !suggested && !selectedId && <option value="">Escolha o goleiro</option>}
           {[...(eligibleGoalkeepersByTeam[teamId] || [])]
             .sort((a: any, b: any) => a.goalkeeperOrder - b.goalkeeperOrder || a.name.localeCompare(b.name, "pt-BR"))
             .map((player: any) => <option key={player.id} value={player.id}>{player.id === fixedPlayerId ? "🧤 " : ""}{player.name}</option>)}
         </select>
-        <p className="mt-2 text-[10px] leading-relaxed text-muted">
+        {missingGoalkeeper === teamId && <p id={`goalkeeper-error-${teamId}`} role="alert" className="mt-2 text-xs text-danger">Selecione o goleiro deste time para iniciar.</p>}
+        {!tournamentMode && <p className="mt-2 text-[10px] leading-relaxed text-muted">
           {forced ? `Substituto no gol por ausência do titular. ${replacementsDoNotScore ? "Não recebe pontos nem scouts nesta partida." : "Recebe pontos e scouts normalmente."}` : borrowedGoalkeeper && !fixedPlayerId
             ? "Jogador emprestado não pode ser fixado neste time."
             : fixedPlayerId && !fixedEligible
             ? "Goleiro fixo indisponível; escolha válida da fila aplicada nesta partida."
             : fixedEligible ? "Luva ativa: este jogador permanece no gol nas próximas partidas desta rodada. Desfixe para trocar."
             : "A fila sugere o próximo goleiro. Toque na luva para manter o escolhido nesta rodada."}
-        </p>
+        </p>}
       </div>
     );
   }
@@ -1036,7 +1053,7 @@ export function MatchCreator({
       )}
       <button
         onClick={handleStart}
-        disabled={loading || !refereeReady || !teamAId || !teamBId || !goalkeeperByTeam[teamAId] || !goalkeeperByTeam[teamBId]}
+        disabled={loading || !refereeReady || !teamAId || !teamBId || (!tournamentMode && (!goalkeeperByTeam[teamAId] || !goalkeeperByTeam[teamBId]))}
         className="w-full bg-accent hover:bg-accent-light text-background font-bold py-4 rounded-xl transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-accent/20"
       >
         {loading ? "Criando..." : creationUncertain ? "Tentar confirmar novamente" : finalPresentation ? "Começar a grande final" : quickStart ? "Iniciar próxima partida" : "Apita o Árbitro!"}
