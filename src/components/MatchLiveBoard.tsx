@@ -345,6 +345,7 @@ type MatchLiveBoardProps = {
   goalsToFinish: number;
   canManage: boolean;
   auditLog?: MatchAdminAuditEntry[];
+  isTournament?: boolean;
 };
 
 type GoalPickerPlayerOptionProps = {
@@ -402,7 +403,7 @@ function GoalPickerPlayerOption({ entry, cosmetics, isGoalkeeper = false, onClic
   );
 }
 
-export function MatchLiveBoard({ match, matchDuration, goalsToFinish, canManage, auditLog = [] }: MatchLiveBoardProps) {
+export function MatchLiveBoard({ match, matchDuration, goalsToFinish, canManage, auditLog = [], isTournament = false }: MatchLiveBoardProps) {
   const router = useRouter();
   const refreshTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const submittingGoalRef = useRef(false);
@@ -940,7 +941,7 @@ export function MatchLiveBoard({ match, matchDuration, goalsToFinish, canManage,
         return;
       }
       succeeded = true;
-      if (res.quickStart) setQuickStart(res.quickStart);
+      if (res.quickStart && !isTournament) setQuickStart(res.quickStart);
       else router.replace(`/rodadas/${res.roundId || match.round_id}`);
     } catch (cause: any) {
       setError(cause?.message || "Não foi possível encerrar a partida. Tente novamente.");
@@ -1097,9 +1098,13 @@ export function MatchLiveBoard({ match, matchDuration, goalsToFinish, canManage,
     if (isFinished) {
       if (!correctionsUnlocked) return;
       const confirmation = window.prompt(
-        "Esta correção recalculará placar, Ranking e Cartola. Digite CORRIGIR para remover o gol."
+        "Digite CORRIGIR para remover o gol e atualizar o placar."
       );
-      if (confirmation !== "CORRIGIR") return;
+      if (confirmation === null) return;
+      if (confirmation.trim().toUpperCase() !== "CORRIGIR") {
+        setError("Digite CORRIGIR para confirmar a remoção.");
+        return;
+      }
       setLoading(true);
       setError("");
       const result = await correctFinishedGoal(eventId, "EDITAR");
@@ -1147,7 +1152,7 @@ export function MatchLiveBoard({ match, matchDuration, goalsToFinish, canManage,
   }
 
   async function handleCorrectGoalEvent() {
-    if (!goalEdit || loading || !correctionsUnlocked) return;
+    if (!canManage || !goalEdit || loading || (isFinished ? !correctionsUnlocked : !isTournament)) return;
     const scorer = goalEditPlayers.find((entry: any) => entry.player_id === goalEdit.scorerId);
     const assist = goalEditPlayers.find((entry: any) => entry.player_id === goalEdit.assistId);
     setLoading(true);
@@ -1192,7 +1197,7 @@ export function MatchLiveBoard({ match, matchDuration, goalsToFinish, canManage,
         {canManage && (!isFinished || correctionsUnlocked) && (
           <button
             type="button"
-            onClick={() => setGoalkeeperChangeTeamId(teamId)}
+            onClick={() => { setError(""); setGoalkeeperChangeTeamId(teamId); }}
             disabled={loading || goalkeeperSaving}
             aria-label={`${isFinished ? "Corrigir" : "Trocar"} goleiro do ${teamName}`}
             className="min-h-9 shrink-0 rounded-r-2xl border-l border-cyan-300/25 px-2 text-accent underline underline-offset-2 disabled:opacity-50"
@@ -1478,9 +1483,9 @@ export function MatchLiveBoard({ match, matchDuration, goalsToFinish, canManage,
                     </div>
 
                     {canManage && (!isFinished || correctionsUnlocked) && <div className="flex shrink-0 items-center gap-1">
-                      {isFinished && <button
+                      {(isFinished || isTournament) && <button
                         type="button"
-                        onClick={() => setGoalEdit({ event: ev, scorerId: ev.player_id, assistId: ev.assist_player_id || null })}
+                        onClick={() => { setError(""); setGoalEdit({ event: ev, scorerId: ev.player_id, assistId: ev.assist_player_id || null }); }}
                         disabled={loading || ev.isOptimistic || ev.is_own_goal}
                         title="Editar gol e assistência"
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-accent/10 hover:text-accent disabled:opacity-50"
@@ -1598,6 +1603,7 @@ export function MatchLiveBoard({ match, matchDuration, goalsToFinish, canManage,
               <button type="button" onClick={() => setGoalkeeperChangeTeamId(null)} disabled={goalkeeperSaving} aria-label="Fechar troca de goleiro" className="rounded-lg p-2 text-muted disabled:opacity-50"><X className="h-5 w-5" /></button>
             </div>
             <div className="mobile-dialog-scroll min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-4 pb-6">
+              {error && <p role="alert" className="text-sm text-danger">{error}</p>}
               {!(match.match_players || []).some((entry: any) => entry.team_id === goalkeeperChangeTeamId && (isFinished || entry.is_active)) && (
                 <p className="text-sm text-muted">Nenhum participante encontrado para este time nesta partida.</p>
               )}
@@ -1627,10 +1633,11 @@ export function MatchLiveBoard({ match, matchDuration, goalsToFinish, canManage,
         <div className="mobile-dialog-backdrop bg-background/85 backdrop-blur-sm animate-fade-in">
           <div className="glass-card flex max-h-[85dvh] w-full max-w-sm flex-col overflow-hidden animate-fade-in-up">
             <div className="flex shrink-0 items-center justify-between border-b border-border bg-surface p-4">
-              <div><h3 className="font-bold text-foreground">Editar gol e assistência</h3><p className="mt-0.5 text-[10px] text-muted">A partida, o Ranking e o Cartola serão recalculados.</p></div>
+              <div><h3 className="font-bold text-foreground">Editar gol e assistência</h3></div>
               <button type="button" onClick={() => setGoalEdit(null)} className="text-muted hover:text-foreground" aria-label="Fechar edição"><X className="h-5 w-5" /></button>
             </div>
             <div className="mobile-dialog-scroll min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 pb-6 touch-pan-y" style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y" }}>
+              {error && <p role="alert" className="text-sm text-danger">{error}</p>}
               <label className="block text-xs font-bold text-muted">
                 Autor do gol
                 <select value={goalEdit.scorerId} onChange={(event) => setGoalEdit((current) => current ? { ...current, scorerId: event.target.value, assistId: current.assistId === event.target.value ? null : current.assistId } : current)} className="mt-1.5 w-full rounded-xl border border-border bg-surface px-3 py-3 text-sm font-bold text-foreground">

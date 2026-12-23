@@ -63,7 +63,7 @@ async function readAccess(
   if (!playerId) return { isLeagueAdmin: admin, isOwner: false, current: null };
   const result = await client.query<AccessRow>(
     `SELECT player.profile_bio, player.avatar_url, player.avatar_alternate_url,
-            player.member_category, player.is_selectable,
+            member.member_category, member.is_selectable,
             COALESCE(member.player_profile, player.player_profile) AS player_profile,
             COALESCE(member.overall_traits, player.overall_traits, ARRAY[]::text[]) AS overall_traits,
             player.is_goalkeeper,
@@ -135,23 +135,25 @@ export function pgPlayerProfileRepository(pool: Pool): PlayerProfileRepository {
       }
 
       await client.query(
-        `UPDATE public.players
+        `UPDATE public.players player
             SET name = $2::text, nickname = $3::text, profile_bio = $4::text, avatar_url = $5::text,
                 avatar_alternate_url = $6::text, is_goalkeeper = $7::boolean,
-                member_category = $8::text, is_selectable = $9::boolean
-          WHERE id = $1::uuid`,
+                member_category = CASE WHEN league.is_tournament_mode THEN player.member_category ELSE $8::text END,
+                is_selectable = CASE WHEN league.is_tournament_mode THEN player.is_selectable ELSE $9::boolean END
+          FROM public.leagues league
+          WHERE league.id = $10::uuid AND player.id = $1::uuid`,
         [
           command.playerId, command.name, command.nickname, command.profileBio,
           command.avatarUrl, command.avatarAlternateUrl, command.isGoalkeeper,
-          command.memberCategory, command.isSelectable,
+          command.memberCategory, command.isSelectable, leagueId,
         ],
       );
       if (access.isLeagueAdmin) {
         await client.query(
           `UPDATE public.league_members
-              SET player_profile = $3::text, initial_player_profile = $3::text, overall_traits = $4::text[]
+              SET player_profile = $3::text, initial_player_profile = $3::text, overall_traits = $4::text[], member_category = $5::text, is_selectable = $6::boolean
             WHERE league_id = $1::uuid AND player_id = $2::uuid AND is_active`,
-          [leagueId, command.playerId, command.playerProfile, command.overallTraits],
+          [leagueId, command.playerId, command.playerProfile, command.overallTraits, command.memberCategory, command.isSelectable],
         );
       }
     }),

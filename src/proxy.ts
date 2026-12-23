@@ -102,6 +102,10 @@ export default async function proxy(request: NextRequest) {
     const canRedirectToPresentation = !pathname.startsWith('/api/')
       && !pathname.startsWith('/internal/')
       && !pathname.startsWith('/auth/')
+      && !pathname.startsWith('/convite/')
+      && !pathname.startsWith('/c/')
+      && !pathname.startsWith('/login')
+      && !pathname.startsWith('/cadastro')
     if (!entryFlowDone) {
       if (entryFlowPending) {
         if (canRedirectToPresentation && !isEntryFlowScreen(pathname)) {

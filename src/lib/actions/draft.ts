@@ -1,5 +1,7 @@
 "use server";
 
+import { playerInMembership } from "@/lib/member-player";
+
 import { revalidatePath } from "next/cache";
 import { getAdminClient, getCurrentAccount } from "../auth";
 import type { PlayerProfile } from "../types";
@@ -95,12 +97,12 @@ export async function createTeamDraft(input: { callupId?: string | null; roundId
   const { data: sourceRows, error: sourceError } = input.callupId
     ? await client
         .from("callup_entries")
-        .select("player_id, players!inner(id, member_category, is_selectable)")
+        .select("player_id, member_category, is_selectable, players!inner(id, member_category, is_selectable)")
         .eq("callup_id", input.callupId)
         .eq("status", "confirmed")
     : await client
         .from("round_players")
-        .select("player_id, players!inner(id, member_category, is_selectable)")
+        .select("player_id, member_category, is_selectable, players!inner(id, member_category, is_selectable)")
         .eq("round_id", input.roundId);
   if (sourceError) return { success: false, error: sourceError.message };
   const confirmedIds = (sourceRows || []).map((entry: any) => entry.player_id);
@@ -149,11 +151,11 @@ async function getDraftWorkspaceBy(column: "callup_id" | "round_id", value: stri
   ])];
   const { data: memberRows } = rosterIds.length
     ? await account.client.from("league_members")
-      .select("player_id, player_profile, players!inner(id, name, nickname, avatar_url)")
+      .select("player_id, member_category, is_selectable, player_profile, players!inner(id, name, nickname, avatar_url)")
       .eq("league_id", league.id).eq("is_active", true).in("player_id", rosterIds)
     : { data: [] as any[] };
   const playerRows = (memberRows || []).map((member: any) => {
-    const player = Array.isArray(member.players) ? member.players[0] : member.players;
+    const player = playerInMembership(member);
     return { ...player, player_profile: member.player_profile };
   });
   const captainsByPlayer = new Map((captainRows || []).map((row: any) => [row.captain_player_id, row]));

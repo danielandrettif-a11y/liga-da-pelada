@@ -36,6 +36,6 @@ describe("pgSpeedRatingRepository", () => {
     const pool = { connect: vi.fn().mockResolvedValue({ query, release: vi.fn() }) } as unknown as Pool;
     await expect(pgSpeedRatingRepository(pool).listEligiblePlayers(leagueId, [playerId], actor))
       .resolves.toEqual([{ id: playerId, speedRating: null }]);
-    expect(query).toHaveBeenCalledWith(expect.stringContaining("player.member_category IN"), [leagueId, [playerId]]);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("member.member_category IN"), [leagueId, [playerId]]);
   });
 });

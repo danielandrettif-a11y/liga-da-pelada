@@ -785,6 +785,7 @@ export async function changeMatchGoalkeeper(
     const api = await matchApiFor(client);
     if (api && league) {
       const res = await api.changeMatchGoalkeeper(league.id, matchId, teamId, playerId, elapsedSeconds);
+      revalidatePath(`/partidas/${matchId}`);
       if (res.roundId) revalidatePath(`/rodadas/${res.roundId}`);
       revalidatePath("/cartola");
       return res;
@@ -794,6 +795,7 @@ export async function changeMatchGoalkeeper(
       supabaseGoalkeeperGateway(client),
     );
     if (!result.success) return result;
+    revalidatePath(`/partidas/${matchId}`);
     revalidatePath(`/rodadas/${result.roundId}`);
     revalidatePath("/cartola");
     return { success: true, ...(result.data || {}) };
@@ -1116,7 +1118,7 @@ export async function correctFinishedGoal(eventId: string, confirmation: string)
     const api = await matchApiFor(client);
     if (api && league) {
       const res = await api.correctFinishedGoal(league.id, eventId, confirmation);
-      const derivedWarning = res.roundId ? await refreshFinishedGoalDerivedData(client, res.roundId) : undefined;
+      const derivedWarning = res.roundId && !league.isTournamentMode ? await refreshFinishedGoalDerivedData(client, res.roundId) : undefined;
       if (res.matchId) revalidatePath(`/partidas/${res.matchId}`);
       if (res.roundId) revalidatePath(`/rodadas/${res.roundId}`);
       revalidatePath("/ranking");
@@ -1138,7 +1140,7 @@ export async function correctFinishedGoalEvent(eventId: string, playerId: string
     const api = await matchApiFor(client);
     if (api && league) {
       const res = await api.correctFinishedGoalEvent(league.id, eventId, playerId, assistPlayerId, confirmation);
-      const derivedWarning = res.roundId ? await refreshFinishedGoalDerivedData(client, res.roundId) : undefined;
+      const derivedWarning = res.roundId && !league.isTournamentMode ? await refreshFinishedGoalDerivedData(client, res.roundId) : undefined;
       if (res.matchId) revalidatePath(`/partidas/${res.matchId}`);
       if (res.roundId) revalidatePath(`/rodadas/${res.roundId}`);
       revalidatePath("/ranking");
@@ -1168,7 +1170,7 @@ export async function addFinishedGoalEvent(
     const api = await matchApiFor(client);
     if (api && league) {
       const res = await api.addFinishedGoalEvent(league.id, matchId, teamId, playerId, assistPlayerId, confirmation);
-      const derivedWarning = res.roundId ? await refreshFinishedGoalDerivedData(client, res.roundId) : undefined;
+      const derivedWarning = res.roundId && !league.isTournamentMode ? await refreshFinishedGoalDerivedData(client, res.roundId) : undefined;
       if (res.matchId) revalidatePath(`/partidas/${res.matchId}`);
       if (res.roundId) revalidatePath(`/rodadas/${res.roundId}`);
       revalidatePath("/ranking");

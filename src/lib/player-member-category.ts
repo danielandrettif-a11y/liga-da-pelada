@@ -10,5 +10,5 @@ export function canAdminAssignOfficialCategory(
   currentCategory: MemberCategory | null | undefined,
 ) {
   return Boolean(playerId)
-    && (currentCategory === "player" || currentCategory === "guest");
+    && Boolean(currentCategory);
 }

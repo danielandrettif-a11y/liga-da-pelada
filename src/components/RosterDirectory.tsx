@@ -32,6 +32,7 @@ type Props = {
   seasonPass?: ReactNode;
   collective?: ReactNode;
   collectiveLoaded?: boolean;
+  tournamentMode?: boolean;
   showCollective?: boolean;
   showPass?: boolean;
   seasonPassProgress?: number;
@@ -104,12 +105,16 @@ function CommunityGrid({ players, label, unreadPlayerIds, playerCosmetics }: { p
   );
 }
 
-export function RosterDirectory({ officialPlayers, activeGuests, wags, supporters, playerCosmetics, unreadPlayerIds = [], unreadSeenThrough = null, initialView = "roster", initialFilter = "all", initialStatsMode = "ranked", seasonPass, collective, collectiveLoaded = false, showCollective = false, showPass = true, seasonPassProgress, seasonPassMaxProgress = 40 }: Props) {
+export function RosterDirectory({ officialPlayers, activeGuests, wags, supporters, playerCosmetics, unreadPlayerIds = [], unreadSeenThrough = null, initialView = "roster", initialFilter = "all", initialStatsMode = "ranked", seasonPass, collective, collectiveLoaded = false, showCollective = false, showPass = true, seasonPassProgress, seasonPassMaxProgress = 40, tournamentMode = false }: Props) {
   const router = useRouter();
-  const [view, setView] = useUrlState({ key: "view", initialValue: initialView, defaultValue: "roster", allowedValues: ROSTER_VIEWS });
+  const [selectedView, setView] = useUrlState({ key: "view", initialValue: initialView, defaultValue: "roster", allowedValues: ROSTER_VIEWS });
   const [passPending, startPassTransition] = useTransition();
-  const [filter, setFilter] = useUrlState({ key: "filter", initialValue: initialFilter, defaultValue: "all", allowedValues: ROSTER_FILTERS, history: "replace" });
-  const [statsMode, setStatsMode] = useUrlState({ key: "stats", initialValue: initialStatsMode, defaultValue: "ranked", allowedValues: STATS_MODES, history: "replace" });
+  const [selectedFilter, setFilter] = useUrlState({ key: "filter", initialValue: initialFilter, defaultValue: "all", allowedValues: ROSTER_FILTERS, history: "replace" });
+  const [selectedStatsMode, setStatsMode] = useUrlState({ key: "stats", initialValue: initialStatsMode, defaultValue: "ranked", allowedValues: STATS_MODES, history: "replace" });
+  const view = tournamentMode ? "roster" : selectedView;
+  const filter = tournamentMode && selectedFilter !== "supporters" ? "players" : selectedFilter;
+  const statsMode = tournamentMode ? "ranked" : selectedStatsMode;
+  const filters = tournamentMode ? FILTERS.filter(({ value }) => value === "players" || value === "supporters") : FILTERS;
   const [visibleUnreadPlayerIds, setVisibleUnreadPlayerIds] = useState(unreadPlayerIds);
   const passPanelRef = useRef<HTMLElement>(null);
   const unreadIds = new Set(visibleUnreadPlayerIds);
@@ -169,7 +174,7 @@ export function RosterDirectory({ officialPlayers, activeGuests, wags, supporter
 
   return (
     <div className="space-y-7">
-      <div className="sticky top-20 z-30 -mx-1 rounded-[1.4rem] border border-border bg-background/95 p-1.5 shadow-xl shadow-black/20 backdrop-blur-xl">
+      {!tournamentMode && <div className="sticky top-20 z-30 -mx-1 rounded-[1.4rem] border border-border bg-background/95 p-1.5 shadow-xl shadow-black/20 backdrop-blur-xl">
         <div className={`grid gap-1.5 ${showCollective && showPass ? "grid-cols-3" : "grid-cols-2"}`} role="tablist" aria-label="Alternar entre elenco, coletiva e passe de temporada">
           <button
             type="button"
@@ -220,12 +225,12 @@ export function RosterDirectory({ officialPlayers, activeGuests, wags, supporter
             </button>
           )}
         </div>
-      </div>
+      </div>}
 
       {view === "roster" && <>
         <div className="rounded-2xl border border-border bg-surface p-1.5">
-          <div className="grid grid-cols-4 gap-1" role="tablist" aria-label="Filtrar elenco por categoria">
-          {FILTERS.map((item) => (
+          <div className={`grid gap-1 ${tournamentMode ? "grid-cols-2" : "grid-cols-4"}`} role="tablist" aria-label="Filtrar elenco por categoria">
+          {filters.map((item) => (
             <button key={item.value} type="button" role="tab" aria-selected={filter === item.value} onClick={() => setFilter(item.value)} className={`min-w-0 rounded-xl px-1 py-2.5 text-[10px] font-black transition-colors ${filter === item.value ? "bg-accent text-background shadow-[0_0_18px_rgba(204,255,0,.16)]" : "text-muted hover:bg-background hover:text-foreground"}`}>
               <span className="block truncate">{item.label}</span>
             </button>
@@ -233,7 +238,7 @@ export function RosterDirectory({ officialPlayers, activeGuests, wags, supporter
           </div>
         </div>
 
-      {showPlayers && (
+      {showPlayers && !tournamentMode && (
         <div className="rounded-2xl border border-border bg-surface p-1.5">
           <p className="px-2 pb-1.5 pt-1 text-[9px] font-black uppercase tracking-[0.16em] text-muted">Estatísticas exibidas</p>
           <div className="grid grid-cols-2 gap-1" role="tablist" aria-label="Alternar estatísticas por modo de jogo">
@@ -249,7 +254,7 @@ export function RosterDirectory({ officialPlayers, activeGuests, wags, supporter
 
       {showPlayers && (
         <section className="scroll-mt-36 space-y-4">
-          <SectionDivider title="Jogadores oficiais" subtitle={statsMode === "ranked" ? "Atletas que disputam o Ranked" : "Desempenho separado nos amistosos"} count={visibleOfficialPlayers.length} />
+          <SectionDivider title={tournamentMode ? "Jogadores" : "Jogadores oficiais"} subtitle={tournamentMode ? "Participantes do torneio" : statsMode === "ranked" ? "Atletas que disputam o Ranked" : "Desempenho separado nos amistosos"} count={visibleOfficialPlayers.length} />
           <PlayersStatsGrid players={visibleOfficialPlayers} unreadPlayerIds={unreadIds} playerCosmetics={playerCosmetics} />
         </section>
       )}

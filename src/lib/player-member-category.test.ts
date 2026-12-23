@@ -7,9 +7,9 @@ describe("canAdminAssignOfficialCategory", () => {
     expect(canAdminAssignOfficialCategory("guest-id", "guest")).toBe(true);
   });
 
-  it("nao permite criar um oficial diretamente nem promover categorias da comunidade", () => {
+  it("permite restaurar categorias da comunidade em perfis existentes e impede criação sem perfil", () => {
     expect(canAdminAssignOfficialCategory(null, "guest")).toBe(false);
-    expect(canAdminAssignOfficialCategory("wag-id", "wag")).toBe(false);
-    expect(canAdminAssignOfficialCategory("supporter-id", "supporter")).toBe(false);
+    expect(canAdminAssignOfficialCategory("wag-id", "wag")).toBe(true);
+    expect(canAdminAssignOfficialCategory("supporter-id", "supporter")).toBe(true);
   });
 });

@@ -24,6 +24,7 @@ import {
   continueEntryFlow,
   createLeague,
   createQuickLeague,
+  createTournamentWorkspace,
   enterArchivedQuickLeague,
   enterLeague,
   requestClosedLeague,
@@ -49,6 +50,24 @@ function form(name = "Pelada HG", tier = "basic", visibility = "private") {
 }
 
 describe("criação de pelada", () => {
+  it("cria o torneio em um ambiente próprio e seleciona o novo ambiente", async () => {
+    mocks.rpc.mockResolvedValue({ data: "tournament-workspace", error: null });
+    const data = new FormData();
+    data.set("name", "Copa do Bairro");
+    data.set("players", "1. Ana\n2. Bruno\nAna");
+    data.set("date", "2026-12-05");
+    data.set("start_time", "18:30");
+    data.set("location", "Arena do bairro");
+    data.set("map_url", "https://maps.example/arena");
+
+    await expect(createTournamentWorkspace(data)).rejects.toThrow("redirect:/");
+    expect(mocks.rpc).toHaveBeenCalledWith("create_tournament_workspace", {
+      p_name: "Copa do Bairro", p_guests: ["Ana", "Bruno"],
+      p_date: "2026-12-05", p_start_time: "18:30", p_location: "Arena do bairro", p_map_url: "https://maps.example/arena",
+    });
+    expect(mocks.cookieSet).toHaveBeenCalledWith("active_league_id", "tournament-workspace", expect.any(Object));
+  });
+
   it("permite que um jogador comum crie a própria pelada", async () => {
     mocks.leagues.mockResolvedValue([{ id: "old-league", role: "player" }]);
     await expect(createLeague(form())).rejects.toThrow("redirect:/");

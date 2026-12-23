@@ -6,6 +6,7 @@ import { createMatch, findLiveMatchForTeams, getMatchRefereeOptions, setRoundTea
 import { Swords, ArrowLeft, ChevronRight, AlertTriangle, Check, ArrowLeftRight, Crown } from "@/components/icons";
 import Link from "next/link";
 import { TeamCrest } from "./TeamCrest";
+import { TeamMiniPitch } from "./TeamMiniPitch";
 import { TeamReferenceBadge } from "./TeamReferenceBadge";
 import { canTeamLendToMatch, pickFairSubstitute } from "@/lib/substitution-draw";
 import { buildStructuralLoans } from "@/lib/underfilled-rounds";
@@ -16,6 +17,8 @@ type MatchCreatorProps = {
   round: any;
   initialTeamIds?: [string, string];
   quickStart?: boolean;
+  tournamentMode?: boolean;
+  finalPresentation?: boolean;
   embedded?: boolean;
   onCancel?: () => void;
   draftStorageKey?: string;
@@ -32,6 +35,8 @@ export function MatchCreator({
   round,
   initialTeamIds,
   quickStart = false,
+  tournamentMode = false,
+  finalPresentation = false,
   embedded = false,
   onCancel,
   draftStorageKey,
@@ -46,6 +51,7 @@ export function MatchCreator({
   const [provisionalNow, setProvisionalNow] = useState(() => Date.now());
   const [confirmedMatchId, setConfirmedMatchId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [missingGoalkeeper, setMissingGoalkeeper] = useState<string | null>(null);
   const [replacementByAbsent, setReplacementByAbsent] = useState<Record<string, string>>({});
   const [structuralLoanOverrideBySlot, setStructuralLoanOverrideBySlot] = useState<Record<string, string>>({});
   const [declinedStructuralPlayerIds, setDeclinedStructuralPlayerIds] = useState<string[]>([]);
@@ -289,7 +295,9 @@ export function MatchCreator({
         const fixedPlayerId = fixedGoalkeeperByTeam[teamId];
         const validFixedPlayerId = eligible.some((player: any) => player.id === fixedPlayerId) ? fixedPlayerId : "";
         const keepsManualChoice = !forcedReplacementId && !validFixedPlayerId && currentMode === "manual" && eligible.some((player: any) => player.id === currentPlayerId);
-        const nextPlayerId = forcedReplacementId || validFixedPlayerId || (keepsManualChoice ? currentPlayerId : suggested?.id || currentPlayerId || "");
+        const nextPlayerId = tournamentMode
+          ? validFixedPlayerId || (currentMode === "manual" && eligible.some((player: any) => player.id === currentPlayerId) ? currentPlayerId : "")
+          : forcedReplacementId || validFixedPlayerId || (keepsManualChoice ? currentPlayerId : suggested?.id || currentPlayerId || "");
         next[teamId] = nextPlayerId;
         if (nextPlayerId !== currentPlayerId) changed = true;
       }
@@ -299,13 +307,13 @@ export function MatchCreator({
       const next: Record<string, "bq" | "manual"> = {};
       let changed = false;
       for (const teamId of selectedTeamIds) {
-        const nextMode = forcedAbsenceGoalkeeperByTeam.has(teamId) ? "bq" : current[teamId] || "bq";
+        const nextMode = tournamentMode ? "manual" : forcedAbsenceGoalkeeperByTeam.has(teamId) ? "bq" : current[teamId] || "bq";
         next[teamId] = nextMode;
         if (nextMode !== current[teamId]) changed = true;
       }
       return changed ? next : current;
     });
-  }, [selectedTeamIds, bqGoalkeeperSuggestionByTeam, eligibleGoalkeepersByTeam, goalkeeperModeByTeam, forcedAbsenceGoalkeeperByTeam, fixedGoalkeeperByTeam]);
+  }, [selectedTeamIds, bqGoalkeeperSuggestionByTeam, eligibleGoalkeepersByTeam, goalkeeperModeByTeam, forcedAbsenceGoalkeeperByTeam, fixedGoalkeeperByTeam, tournamentMode]);
 
   useEffect(() => {
     setCaptainByTeam(Object.fromEntries(
@@ -406,7 +414,13 @@ export function MatchCreator({
       return;
     }
     if (!goalkeeperByTeam[teamAId] || !goalkeeperByTeam[teamBId]) {
-      setError("Escolha o goleiro de cada time antes de apitar.");
+      if (tournamentMode) {
+        const teamId = !goalkeeperByTeam[teamAId] ? teamAId : teamBId;
+        setMissingGoalkeeper(teamId);
+        const field = document.getElementById(`goalkeeper-choice-${teamId}`);
+        field?.focus({ preventScroll: true });
+        field?.scrollIntoView({ block: "center" });
+      } else setError("Escolha o goleiro de cada time antes de apitar.");
       return;
     }
 
@@ -571,7 +585,7 @@ export function MatchCreator({
     const suggested = bqGoalkeeperSuggestionByTeam[teamId];
     const fixedPlayerId = fixedGoalkeeperByTeam[teamId];
     const fixedEligible = (eligibleGoalkeepersByTeam[teamId] || []).some((player: any) => player.id === fixedPlayerId);
-    const forced = forcedAbsenceGoalkeeperByTeam.has(teamId);
+    const forced = !tournamentMode && forcedAbsenceGoalkeeperByTeam.has(teamId);
     const selectedId = goalkeeperByTeam[teamId] || "";
     const borrowedGoalkeeper = Boolean(selectedId && playerTeamById.get(selectedId) !== teamId);
     return (
@@ -587,15 +601,20 @@ export function MatchCreator({
             disabled={managementLoading || forced || (!fixedPlayerId && (!selectedId || borrowedGoalkeeper))}
             aria-pressed={Boolean(fixedPlayerId)}
             aria-label={fixedPlayerId ? `Desfixar goleiro do ${team.name}` : `Fixar goleiro do ${team.name} para esta rodada`}
-            title={fixedPlayerId ? "Toque para voltar ao rodízio" : "Manter este goleiro nas próximas partidas da rodada"}
+            title={fixedPlayerId ? "Desfixar goleiro" : "Manter este goleiro nas próximas partidas da rodada"}
             className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-[10px] font-black transition-colors disabled:opacity-40 ${fixedPlayerId ? "border-cyan-300/60 bg-cyan-300/20 text-cyan-100" : "border-border bg-background text-muted"}`}
           >
             🧤 {fixedPlayerId ? "Fixo" : "Fixar"}
           </button>
         </div>
         <select
-          value={fixedEligible && !forced ? fixedPlayerId : goalkeeperModeByTeam[teamId] === "bq" && suggested ? "__bq_rotation__" : selectedId}
+          id={`goalkeeper-choice-${teamId}`}
+          required={tournamentMode}
+          aria-invalid={missingGoalkeeper === teamId || undefined}
+          aria-describedby={missingGoalkeeper === teamId ? `goalkeeper-error-${teamId}` : undefined}
+          value={fixedEligible && !forced ? fixedPlayerId : !tournamentMode && goalkeeperModeByTeam[teamId] === "bq" && suggested ? "__bq_rotation__" : selectedId}
           onChange={(event) => {
+            setMissingGoalkeeper(null);
             const useRotation = event.target.value === "__bq_rotation__";
             setGoalkeeperByTeam((current) => ({ ...current, [teamId]: useRotation ? suggested?.id || "" : event.target.value }));
             setGoalkeeperModeByTeam((current) => ({ ...current, [teamId]: useRotation ? "bq" : "manual" }));
@@ -604,22 +623,23 @@ export function MatchCreator({
           aria-label={`Escolher goleiro do ${team.name}`}
           className="w-full rounded-xl border border-border bg-background px-3 py-3 text-sm font-bold text-foreground outline-none focus:border-accent disabled:opacity-75"
         >
-          {suggested && !fixedEligible && (
+          {!tournamentMode && suggested && !fixedEligible && (
             <option value="__bq_rotation__">{forced ? "Substituto" : "Rodízio"} · {suggested.name}</option>
           )}
-          {!suggested && !selectedId && <option value="">Escolha o goleiro</option>}
+          {tournamentMode ? <option value="">Selecionar</option> : !suggested && !selectedId && <option value="">Escolha o goleiro</option>}
           {[...(eligibleGoalkeepersByTeam[teamId] || [])]
             .sort((a: any, b: any) => a.goalkeeperOrder - b.goalkeeperOrder || a.name.localeCompare(b.name, "pt-BR"))
             .map((player: any) => <option key={player.id} value={player.id}>{player.id === fixedPlayerId ? "🧤 " : ""}{player.name}</option>)}
         </select>
-        <p className="mt-2 text-[10px] leading-relaxed text-muted">
+        {missingGoalkeeper === teamId && <p id={`goalkeeper-error-${teamId}`} role="alert" className="mt-2 text-xs text-danger">Selecione o goleiro deste time para iniciar.</p>}
+        {!tournamentMode && <p className="mt-2 text-[10px] leading-relaxed text-muted">
           {forced ? `Substituto no gol por ausência do titular. ${replacementsDoNotScore ? "Não recebe pontos nem scouts nesta partida." : "Recebe pontos e scouts normalmente."}` : borrowedGoalkeeper && !fixedPlayerId
             ? "Jogador emprestado não pode ser fixado neste time."
             : fixedPlayerId && !fixedEligible
             ? "Goleiro fixo indisponível; escolha válida da fila aplicada nesta partida."
             : fixedEligible ? "Luva ativa: este jogador permanece no gol nas próximas partidas desta rodada. Desfixe para trocar."
             : "A fila sugere o próximo goleiro. Toque na luva para manter o escolhido nesta rodada."}
-        </p>
+        </p>}
       </div>
     );
   }
@@ -718,7 +738,7 @@ export function MatchCreator({
         </div>
       )}
       {/* Top bar */}
-      {!quickStart && !embedded && <div className="flex items-center gap-3">
+      {!quickStart && !embedded && !finalPresentation && <div className="flex items-center gap-3">
         <Link
           href={`/rodadas/${round.id}`}
           className="w-10 h-10 rounded-full bg-surface hover:bg-surface-hover flex items-center justify-center transition-colors"
@@ -733,7 +753,18 @@ export function MatchCreator({
         </div>
       </div>}
 
-      {!quickStart ? <div className="glass-card p-6 flex flex-col items-center gap-6 animate-fade-in-up">
+      {finalPresentation ? <div className="space-y-4">
+        <Link href={`/rodadas/${round.id}`} className="inline-flex items-center gap-2 text-sm font-bold text-accent"><ArrowLeft className="h-4 w-4" /> Voltar ao torneio</Link>
+        <section className="overflow-hidden rounded-3xl border border-[#d5ba60]/40 bg-gradient-to-b from-[#30270f] via-[#101c13] to-[#07120b] p-3 shadow-[0_12px_45px_rgba(0,0,0,.35)] sm:p-6">
+          <div className="text-center"><p className="text-[10px] font-black uppercase tracking-[.28em] text-[#e9d78f]">A decisão chegou</p><h1 className="font-athletic mt-1 text-4xl font-black uppercase text-white">Grande final</h1><p className="mt-1 text-xs text-[#c5c6a6]">Os dois melhores times, frente a frente</p></div>
+          <div className="relative mt-5 grid grid-cols-2 gap-2 sm:gap-4">
+            {[teamAId, teamBId].map((id, index) => { const team = teams.find((item: any) => item.id === id); return team ? <div key={id} className="min-w-0"><p className="mb-2 text-center text-[10px] font-black uppercase tracking-wider text-[#e9d78f]">{index === 0 ? "1º colocado" : "2º colocado"}</p><TeamMiniPitch team={team} index={index} /></div> : null; })}
+            <span aria-hidden="true" className="absolute left-1/2 top-1/2 z-10 grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[#e6ca70]/60 bg-[#10180e] text-xl font-black text-[#f9df83] shadow-[0_0_25px_#d4ae4b66]">×</span>
+          </div>
+        </section>
+        {error && <div role="alert" className="rounded-xl bg-danger/10 p-3 text-center text-xs font-semibold text-danger">{error}</div>}
+        <div className="grid gap-3 sm:grid-cols-2">{renderGoalkeeperChoice(teamAId, 0)}{renderGoalkeeperChoice(teamBId, 1)}</div>
+      </div> : !quickStart ? <div className="glass-card p-6 flex flex-col items-center gap-6 animate-fade-in-up">
         
         {error && (
           <div className="w-full p-3 rounded-lg bg-danger/10 text-danger text-xs font-semibold text-center">
@@ -1022,10 +1053,10 @@ export function MatchCreator({
       )}
       <button
         onClick={handleStart}
-        disabled={loading || !refereeReady || !teamAId || !teamBId || !goalkeeperByTeam[teamAId] || !goalkeeperByTeam[teamBId]}
+        disabled={loading || !refereeReady || !teamAId || !teamBId || (!tournamentMode && (!goalkeeperByTeam[teamAId] || !goalkeeperByTeam[teamBId]))}
         className="w-full bg-accent hover:bg-accent-light text-background font-bold py-4 rounded-xl transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-accent/20"
       >
-        {loading ? "Criando..." : creationUncertain ? "Tentar confirmar novamente" : quickStart ? "Iniciar próxima partida" : "Apita o Árbitro!"}
+        {loading ? "Criando..." : creationUncertain ? "Tentar confirmar novamente" : finalPresentation ? "Começar a grande final" : quickStart ? "Iniciar próxima partida" : "Apita o Árbitro!"}
         <ChevronRight className="w-5 h-5" />
       </button>
 
