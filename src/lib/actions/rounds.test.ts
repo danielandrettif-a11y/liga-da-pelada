@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   adminClient: vi.fn(),
   selectedLeague: vi.fn(),
   activeSeason: vi.fn(),
+  after: vi.fn<(callback: () => void | Promise<void>) => void>(),
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
   roundApi: vi.fn(),
@@ -14,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("next/server", () => ({ after: (callback: () => void) => callback() }));
+vi.mock("next/server", () => ({ after: mocks.after }));
 vi.mock("next/cache", () => ({
   revalidatePath: mocks.revalidatePath,
   revalidateTag: mocks.revalidateTag,
@@ -77,6 +78,7 @@ describe("rounds actions via API gateway", () => {
       isAdmin: true,
       client,
     });
+    mocks.after.mockImplementation((callback) => { void callback(); });
     mocks.adminClient.mockResolvedValue(client);
     mocks.selectedLeague.mockResolvedValue({ id: leagueId, role: "admin", featureTier: "complete" });
     mocks.activeSeason.mockResolvedValue({ id: seasonId });
@@ -215,15 +217,21 @@ describe("rounds actions via API gateway", () => {
     expect(mocks.refreshFluidOverallSafely).toHaveBeenCalledWith(`fechamento da rodada ${roundId}`);
   });
 
-  it("refreshes Transfermarket and navigation after the round closes even if the OVR refresh fails", async () => {
-    const finishRoundMock = vi.fn().mockResolvedValue({ archived: false, shouldRefreshOverall: true });
-    mocks.roundApi.mockResolvedValue({ finishRound: finishRoundMock });
+  it("refreshes Transfermarket and confirms closure before the OVR work runs", async () => {
+    mocks.roundApi.mockResolvedValue({
+      finishRound: vi.fn().mockResolvedValue({ archived: false, shouldRefreshOverall: true }),
+    });
+    mocks.after.mockImplementation(() => {});
     mocks.refreshFluidOverallSafely.mockResolvedValue({ success: false, error: "Falha no OVR" });
 
-    await expect(finishRound(roundId, "pix@example.com", 100)).resolves.toMatchObject({ success: true, archived: false, overallWarning: expect.stringContaining("OVR não foi atualizado") });
-    expect(mocks.refreshFluidOverallSafely).toHaveBeenCalledTimes(2);
+    await expect(finishRound(roundId, "pix@example.com", 100)).resolves.toEqual({ success: true, archived: false });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/pagamentos");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(mocks.refreshFluidOverallSafely).not.toHaveBeenCalled();
+    expect(mocks.after).toHaveBeenCalledTimes(1);
+
+    await mocks.after.mock.calls[0][0]();
+    expect(mocks.refreshFluidOverallSafely).toHaveBeenCalledTimes(2);
   });
 
   it("routes setRoundPlayerAttendance via API when available", async () => {
