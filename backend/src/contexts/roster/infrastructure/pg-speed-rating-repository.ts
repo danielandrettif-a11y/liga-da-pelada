@@ -69,8 +69,8 @@ export function pgSpeedRatingRepository(pool: Pool): SpeedRatingRepository {
            JOIN public.players player ON player.id = member.player_id
           WHERE member.league_id = $1::uuid AND member.is_active
             AND member.player_id = ANY($2::uuid[])
-            AND player.is_selectable
-            AND player.member_category IN ('player', 'guest')`,
+            AND member.is_selectable
+            AND member.member_category IN ('player', 'guest')`,
         [leagueId, playerIds],
       );
       return result.rows.map((row): SpeedDrawPlayer => ({

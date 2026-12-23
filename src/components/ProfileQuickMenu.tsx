@@ -82,7 +82,7 @@ export function ProfileQuickMenu({ playerId, name, avatarUrl, frameKey, auraKey 
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex min-w-0 items-center gap-3">
                 <PlayerAvatar name={name} avatarUrl={avatarUrl} clickable={false} frameKey={frameKey} auraKey={auraKey} className="h-10 w-10 rounded-full bg-surface text-xs font-black text-accent" />
-                <div className="min-w-0"><p className="truncate text-sm font-black text-white">{name}</p><p className="text-[10px] font-bold uppercase tracking-wider text-accent">Jogador oficial</p></div>
+                <div className="min-w-0"><p className="truncate text-sm font-black text-white">{name}</p><p className="text-[10px] font-bold uppercase tracking-wider text-accent">Seu perfil</p></div>
               </div>
               <button type="button" onClick={() => setOpen(false)} className="rounded-full p-1.5 text-muted transition-colors hover:bg-white/10 hover:text-white" aria-label="Fechar menu"><X className="h-4 w-4" /></button>
             </div>

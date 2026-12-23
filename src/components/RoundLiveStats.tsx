@@ -11,7 +11,7 @@ type MatchEvent = { team_id?: string | null; player_id?: string | null; assist_p
 type Team = { id: string; name: string; position?: number | null; color?: string | null; crest_url?: string | null };
 type Match = { status: "pending" | "live" | "finished"; team_a_id: string; team_b_id: string; score_a: number | null; score_b: number | null; match_events?: MatchEvent[] | null };
 
-export function RoundLiveStats({ matches, players, teams }: { matches: Match[]; players: Player[]; teams: Team[] }) {
+export function RoundLiveStats({ matches, players, teams, showTeamPoints = true }: { matches: Match[]; players: Player[]; teams: Team[]; showTeamPoints?: boolean }) {
   const hasLiveMatch = matches.some((match) => match.status === "live");
   const [expanded, setExpanded] = useState(hasLiveMatch);
   const { entries, goals, assists, teamStats } = useMemo(() => {
@@ -57,7 +57,7 @@ export function RoundLiveStats({ matches, players, teams }: { matches: Match[]; 
         <ChevronDown className={`h-5 w-5 shrink-0 text-muted transition-transform ${expanded ? "rotate-180" : ""}`} />
       </button>
       {expanded && <div className="border-t border-border px-4 pb-4 pt-3">
-        {teamStats.length > 0 && <>
+        {showTeamPoints && teamStats.length > 0 && <>
           <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-muted">Desempenho dos times</p>
           <div className="mb-4 space-y-1">
             {teamStats.map((team, index) => <div key={team.id} className="flex items-center gap-2.5 rounded-xl bg-background/35 px-2.5 py-2">

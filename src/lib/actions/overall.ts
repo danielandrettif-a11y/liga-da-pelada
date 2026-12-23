@@ -1,5 +1,7 @@
 "use server";
 
+import { playerInMembership } from "@/lib/member-player";
+
 import { revalidatePath } from "next/cache";
 import { getAdminClient, getCurrentAccount } from "../auth";
 import { calculatePlayerOveralls, parseOverallFormulaConfig, type OverallPlayer, type OverallRole } from "../overall";
@@ -24,7 +26,7 @@ async function loadOverallHistory(client: any) {
 
   const [{ data: members, error: membersError }, { data: roundIdsData, error: roundsError }] = await Promise.all([
     client.from("league_members")
-      .select("player_profile, initial_player_profile, overall_traits, overall_seed_mode, players!inner(id, name, player_profile, initial_player_profile, overall_traits, overall_seed_mode, is_goalkeeper, is_selectable, member_category)")
+      .select("member_category, is_selectable, player_profile, initial_player_profile, overall_traits, overall_seed_mode, players!inner(id, name, player_profile, initial_player_profile, overall_traits, overall_seed_mode, is_goalkeeper, is_selectable, member_category)")
       .eq("league_id", league.id),
     client.from("rounds").select("id").eq("league_id", league.id).eq("round_type", "official").eq("status", "finished")
       .order("date", { ascending: true }).order("created_at", { ascending: true }),
@@ -52,7 +54,7 @@ async function loadOverallHistory(client: any) {
 
   const leaguePlayers = (members || [])
     .map((member: any) => {
-      const player = Array.isArray(member.players) ? member.players[0] : member.players;
+      const player = playerInMembership(member);
       return player ? {
         ...player,
         player_profile: member.player_profile ?? player.player_profile,

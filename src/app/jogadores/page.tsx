@@ -12,23 +12,24 @@ export const revalidate = 0;
 
 export default async function JogadoresPage({ searchParams }: PageProps<"/jogadores">) {
   const { tab, view, filter, stats, reward } = await searchParams;
-  const shouldLoadCollective = view === "collective" || tab === "coletiva";
-  const shouldLoadPass = view === "pass" || tab === "passe" || typeof reward === "string";
+  const selectedLeague = await getSelectedLeague();
+  const tournamentMode = Boolean(selectedLeague?.isTournamentMode);
+  const shouldLoadCollective = !tournamentMode && ( view === "collective" || tab === "coletiva");
+  const shouldLoadPass = !tournamentMode && (view === "pass" || tab === "passe" || typeof reward === "string");
   const initialFilter = filter === "players" || filter === "wags" || filter === "supporters" ? filter : "all";
   const initialStatsMode = stats === "friendly" ? "friendly" : "ranked";
   const passDataRequest = shouldLoadPass
     ? Promise.all([getSeasonPassDashboard(), getMyCosmeticsDashboard()]).then(([pass, cosmetics]) => ({ pass, cosmetics }))
     : Promise.resolve(null);
-  const [rankedRoster, friendlyRoster, unreadRoster, passData, cosmeticsMap, collectiveRoom, selectedLeague] = await Promise.all([
+  const [rankedRoster, friendlyRoster, unreadRoster, passData, cosmeticsMap, collectiveRoom] = await Promise.all([
     getRosterGroups("official"),
-    getRosterGroups("friendly"),
+    tournamentMode ? Promise.resolve(null) : getRosterGroups("friendly"),
     getUnreadRosterPlayers(),
     passDataRequest,
     getAllPlayersEquippedCosmeticsMap(),
     shouldLoadCollective ? getCollectiveRoom() : Promise.resolve(null),
-    getSelectedLeague(),
   ]);
-  const isCompleteLeague = selectedLeague?.featureTier === "complete";
+  const isCompleteLeague = !tournamentMode && selectedLeague?.featureTier === "complete";
 
   const playerCosmetics: Record<string, EquippedCosmeticsSummary> = Object.fromEntries(cosmeticsMap.entries());
 
@@ -36,12 +37,13 @@ export default async function JogadoresPage({ searchParams }: PageProps<"/jogado
     <div className="min-w-0 space-y-5">
       <div>
         <h1 className="text-xl font-bold text-foreground">Elenco</h1>
-        <p className="mt-0.5 text-xs text-muted">Jogadores, convidados e a comunidade da pelada</p>
+        <p className="mt-0.5 text-xs text-muted">{tournamentMode ? "Jogadores e torcida do torneio" : "Jogadores, convidados e a comunidade da pelada"}</p>
       </div>
 
       <RosterDirectory
-        officialPlayers={{ ranked: rankedRoster.officialPlayers, friendly: friendlyRoster.officialPlayers }}
-        activeGuests={{ ranked: rankedRoster.activeGuests, friendly: friendlyRoster.activeGuests }}
+        tournamentMode={tournamentMode}
+        officialPlayers={{ ranked: rankedRoster.officialPlayers, friendly: friendlyRoster?.officialPlayers ?? rankedRoster.officialPlayers }}
+        activeGuests={{ ranked: rankedRoster.activeGuests, friendly: friendlyRoster?.activeGuests ?? rankedRoster.activeGuests }}
         wags={rankedRoster.wags}
         supporters={rankedRoster.supporters}
         playerCosmetics={playerCosmetics}

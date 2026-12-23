@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import ConvocacaoPage from "@/app/convocacao/page";
+import { SharedInvite } from "@/components/SharedInvite";
+import { getCurrentAccount } from "@/lib/auth";
+import { createServiceClient } from "@/lib/supabase/service";
 import { resolveCallupInvite } from "@/lib/callup-invite-server";
 import { SITE_URL } from "@/lib/siteUrl";
 
@@ -47,14 +50,21 @@ export async function generateMetadata({
 
 export default async function CompactCallupInvitePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<{ entrar?: string; error?: string }>;
 }) {
   const { token } = await params;
   const callup = await resolveCallupInvite(token);
-  return (
-    <ConvocacaoPage
-      searchParams={Promise.resolve({ invite: token, callup: callup?.id })}
-    />
-  );
+  const service = createServiceClient();
+  const { data: league } = callup && service
+    ? await service.from("leagues").select("name, is_active, archived_at, is_tournament_mode").eq("id", callup.league_id).maybeSingle()
+    : { data: null };
+  if (!league?.is_tournament_mode) {
+    return <ConvocacaoPage searchParams={Promise.resolve({ invite: token, callup: callup?.id })} />;
+  }
+  if (!league.is_active || league.archived_at) return <p className="py-12 text-center">Convite inválido ou expirado.</p>;
+  const [{ user }, query] = await Promise.all([getCurrentAccount(), searchParams]);
+  return <SharedInvite token={token} kind="callup" name={league.name} user={Boolean(user)} autoEnter={query.entrar === "1"} error={query.error} />;
 }

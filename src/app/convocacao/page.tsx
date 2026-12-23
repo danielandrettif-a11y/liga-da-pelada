@@ -21,6 +21,7 @@ import { CollectiveNavLink } from "@/components/CollectiveNavLink";
 import { Flag, Sparkles } from "@/components/icons";
 import { getEventWeather } from "@/lib/weather";
 import { getSelectedLeague } from "@/lib/league-context";
+import { TournamentGathering } from "@/components/TournamentGathering";
 
 export const revalidate = 0;
 
@@ -79,6 +80,8 @@ export default async function ConvocacaoPage({
   searchParams: Promise<{ callup?: string; invite?: string; list?: string; section?: string; setup?: string }>;
 }) {
   const params = await searchParams;
+  const tournamentLeague = await getSelectedLeague();
+  if (tournamentLeague?.isTournamentMode && !params.invite) return <TournamentGathering />;
   const [callups, account, selectedLeague] = await Promise.all([
     getActiveCallups({ callupId: params.callup, inviteToken: params.invite }),
     getCurrentAccount(),

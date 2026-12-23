@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowLeft } from "@/components/icons";
 import { getPlayersWithStats } from "@/lib/actions/players";
 import { RoundCreator } from "@/components/RoundCreator";
@@ -36,6 +37,7 @@ export default async function NovaRodadaPage({ searchParams }: PageProps<"/admin
     ? activeCallups.find((item) => item.id === prelist.callupId) || null
     : null;
   const callup = linkedCallup || requestedCallup;
+  if (selectedLeague?.isTournamentMode) redirect(callup ? `/mais/torneios?callup=${callup.id}` : "/mais/torneios");
   const prelistIds = prelist?.round_players?.map((entry: any) => entry.player_id) || [];
   const confirmedIds = callup
     ? callup.entries.filter((entry) => entry.status === "confirmed").map((entry) => entry.player_id)

@@ -22,7 +22,7 @@ describe("pgPlayerHistoryRepository", () => {
       if (sql.includes("season.number AS season_number")) return { rows: [{ id: "round-1", number: 1,
         date: "2026-10-20", season_id: "season-1", season_number: 2, season_status: "active",
         best_goalkeeper_player_id: null }] };
-      if (sql.includes("player.member_category")) return { rows: [{ player_id: playerId, round_id: "round-1",
+      if (sql.includes("category_in_group")) return { rows: [{ player_id: playerId, round_id: "round-1",
         goals: 2, assists: 1, wins: 1, points: 8, games: 2, defensive_clean_games: 0,
         defensive_one_goal_games: 0, team_goals_conceded: 2, player_profile: "offensive",
         member_category: "player", is_selectable: true }] };

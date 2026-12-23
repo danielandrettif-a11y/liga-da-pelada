@@ -7,7 +7,7 @@ import { LeagueEntryForm } from "@/components/LeagueEntryForm";
 import { getCurrentAccount } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { getMyLeagues, type MyLeague } from "@/lib/league-context";
-import { continueEntryFlow, enterArchivedQuickLeague, reviewAccess, toggleFavorite } from "./actions";
+import { continueEntryFlow, enterArchivedQuickLeague, enterLeague, reviewAccess, toggleFavorite } from "./actions";
 import { ENTRY_FLOW_PENDING_COOKIE } from "@/lib/entry-flow";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +35,8 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
   const { user, profile, client } = await getCurrentAccount();
   if (!user) redirect("/login?next=/lobby");
   const leagues = await getMyLeagues();
-  const activeLeagues = leagues.filter((league) => !league.archivedAt);
+  const activeLeagues = leagues.filter((league) => !league.archivedAt && !league.isTournamentMode);
+  const tournaments = leagues.filter((league) => !league.archivedAt && league.isTournamentMode);
   const archivedQuickLeagues = leagues.filter((league) => league.featureTier === "quick" && league.archivedAt);
   const entryDestination = (await cookies()).get(ENTRY_FLOW_PENDING_COOKIE)?.value || null;
   const { error, added, deleted, archived } = await searchParams;
@@ -84,6 +85,15 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
 
     {error && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger">A operação não foi concluída. Atualize a página e tente novamente.</p>}{added && <p role="status" className="rounded-xl border border-accent/30 bg-accent/10 p-3 text-sm text-accent">Conta adicionada à pelada.</p>}{deleted && <p role="status" className="rounded-xl border border-accent/30 bg-accent/10 p-3 text-sm text-accent">Pelada excluída.</p>}{archived && <p role="status" className="rounded-xl border border-accent/30 bg-accent/10 p-3 text-sm text-accent">Pelada encerrada e arquivada. O histórico e os pagamentos continuam disponíveis abaixo.</p>}
 
+    {tournaments.length > 0 && <section className="space-y-3" aria-labelledby="my-tournaments">
+      <h2 id="my-tournaments" className="font-athletic text-2xl font-black uppercase">Seus torneios</h2>
+      {tournaments.map((tournament) => <form key={tournament.id} action={enterLeague}>
+        <input type="hidden" name="league_id" value={tournament.id} />
+        <button type="submit" className="glass-card flex w-full items-center gap-3 p-4 text-left font-bold">
+          <Trophy className="h-5 w-5 text-accent" /> {tournament.name} <ChevronRight className="ml-auto h-4 w-4" />
+        </button>
+      </form>)}
+    </section>}
     {favorites.length > 0 && <section aria-labelledby="favorite-clubs"><div className="mb-3 flex items-center justify-between"><div><p className="text-[10px] font-black uppercase tracking-[.2em] text-accent">Seus favoritos</p><h2 id="favorite-clubs" className="font-athletic text-2xl font-black uppercase text-white">Clubes em destaque</h2></div><Trophy className="h-7 w-7 text-accent" /></div><div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">{favorites.map((league) => <LeagueCard key={league.id} league={league} featured />)}</div></section>}
 
     <section aria-labelledby="all-clubs"><div className="mb-3 flex items-end justify-between"><div><p className="text-[10px] font-black uppercase tracking-[.2em] text-muted">Vestiários</p><h2 id="all-clubs" className="font-athletic text-2xl font-black uppercase text-white">{favorites.length ? "Outras peladas" : "Suas peladas"}</h2></div><span className="flex items-center gap-1 text-xs font-bold text-muted"><Users className="h-4 w-4" /> {activeLeagues.length}</span></div>{others.length ? <div className="grid gap-3 sm:grid-cols-2">{others.map((league) => <LeagueCard key={league.id} league={league} />)}</div> : favorites.length ? <p className="rounded-2xl border border-border bg-surface p-4 text-sm text-muted">Todas as suas peladas estão nos favoritos.</p> : <div className="rounded-2xl border border-border bg-surface p-5 text-sm leading-6 text-muted">Você ainda não participa de nenhuma pelada ativa. <Link href="/peladas" className="font-bold text-accent">Encontre uma turma</Link> ou <Link href="/lobby/criar" className="font-bold text-accent">crie a sua</Link>.</div>}</section>

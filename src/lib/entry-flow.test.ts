@@ -41,6 +41,8 @@ describe("resolveLoginDestination", () => {
   });
 
   it("mantém a apresentação inicial quando ela está pendente", () => {
-    expect(resolveLoginDestination("/convite/abc", true)).toBe("/inicio?apresentacao=1");
+    expect(resolveLoginDestination("/convite/abc?entrar=1", true)).toBe("/convite/abc?entrar=1");
+    expect(resolveLoginDestination("/c/abc?entrar=1", true)).toBe("/c/abc?entrar=1");
+    expect(resolveLoginDestination("/cartola", true)).toBe("/inicio?apresentacao=1");
   });
 });

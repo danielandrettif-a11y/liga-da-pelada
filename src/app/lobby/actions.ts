@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentAccount } from "@/lib/auth";
+import { saveTournamentCover, validTournamentCover } from "@/lib/tournament-cover";
 import { homeTraceId } from "@/lib/home-performance";
 import { measureMatchStep } from "@/lib/match-performance";
 import { ACTIVE_LEAGUE_COOKIE } from "@/lib/league-context";
@@ -17,6 +18,7 @@ import { createLeagueForUser } from "@/modules/leagues/application/create-league
 import { supabaseLeagueCreator } from "@/modules/leagues/infrastructure/supabase-league-creator";
 import { asLeagueCreator } from "@/modules/leagues/infrastructure/http-league-gateway";
 import { leagueApiFor } from "@/modules/leagues/infrastructure/league-api-session";
+import { MAX_CALLUP_GUEST_LIST_SIZE, parseWhatsAppGuestList } from "@/modules/callups/domain/callup-guest-list";
 
 async function completePendingEntryFlow(client: Awaited<ReturnType<typeof getCurrentAccount>>["client"]) {
   const cookieStore = await cookies();
@@ -63,6 +65,8 @@ export async function enterLeague(formData: FormData) {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365,
   });
   const destination = await completePendingEntryFlow(client);
+  const selected = memberships.find((membership) => membership.league_id === leagueId)?.leagues;
+  const league = Array.isArray(selected) ? selected[0] : selected;
   redirect(destination || (traceId ? `/?home_trace=${traceId}` : "/"));
 }
 
@@ -117,6 +121,16 @@ export async function requestAccess(formData: FormData) {
   } catch {
     redirect(`/convite/${encodeURIComponent(token)}?error=request`);
   }
+  const { data: invite } = await client.rpc("lookup_league_invite", { p_token: token });
+  const inviteLeagueId = invite?.[0]?.league_id;
+  if (inviteLeagueId) {
+    const { data: member } = await client.from("league_members").select("league_id").eq("league_id", inviteLeagueId).eq("user_id", user.id).eq("is_active", true).maybeSingle();
+    if (member) {
+      (await cookies()).set(ACTIVE_LEAGUE_COOKIE, inviteLeagueId, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
+      revalidatePath("/", "layout");
+      redirect("/");
+    }
+  }
   revalidatePath(`/convite/${token}`);
   redirect(`/convite/${encodeURIComponent(token)}?sent=1`);
 }
@@ -125,7 +139,7 @@ export async function reviewAccess(formData: FormData) {
   const requestId = String(formData.get("request_id") || "");
   const approve = formData.get("decision") === "approve";
   const requestedReturnTo = String(formData.get("return_to") || "/lobby");
-  const returnTo = ["/", "/convocacao", "/lobby"].includes(requestedReturnTo)
+  const returnTo = ["/", "/convocacao", "/lobby", "/mais", "/mais/torneios"].includes(requestedReturnTo)
     ? requestedReturnTo
     : "/lobby";
   const { client, user } = await getCurrentAccount();
@@ -145,6 +159,8 @@ export async function reviewAccess(formData: FormData) {
   revalidatePath("/lobby");
   revalidatePath("/");
   revalidatePath("/convocacao");
+  revalidatePath("/mais");
+  revalidatePath("/mais/torneios");
 }
 
 export async function addExistingAccount(formData: FormData) {
@@ -238,6 +254,38 @@ export async function createLeague(formData: FormData) {
   const destination = await completePendingEntryFlow(client);
   revalidatePath("/", "layout");
   redirect(destination || (String(formData.get("tier")) === "quick" ? "/rodadas?create=1" : "/"));
+}
+
+export async function createTournamentWorkspace(formData: FormData) {
+  const route = "/lobby/criar/torneio";
+  const { client, user } = await getCurrentAccount();
+  if (!user) redirect(`/login?next=${route}`);
+  const name = String(formData.get("name") || "").trim().replace(/\s+/g, " ");
+  const date = String(formData.get("date") || "");
+  const startTime = String(formData.get("start_time") || "");
+  const cover = formData.get("cover");
+  if (cover instanceof File && cover.size && !validTournamentCover(cover)) redirect(`${route}?error=image`);
+  const location = String(formData.get("location") || "").trim();
+  const mapUrl = String(formData.get("map_url") || "").trim();
+  const playerList = String(formData.get("players") || "");
+  if (name.length < 3 || name.length > 80 || playerList.length > 5000 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime) || location.length < 2 || location.length > 240 || (mapUrl && !/^https?:\/\//i.test(mapUrl))) redirect(`${route}?error=invalid`);
+  const names = parseWhatsAppGuestList(playerList).map((player) => player.name);
+  if (names.length > MAX_CALLUP_GUEST_LIST_SIZE) redirect(`${route}?error=invalid`);
+  const createStarted = performance.now();
+  const { data: id, error } = await client.rpc("create_tournament_workspace", { p_name: name, p_guests: names, p_date: date, p_location: location, p_map_url: mapUrl, p_start_time: startTime });
+  console.info(JSON.stringify({ event: "tournament_create", phase: "workspace", durationMs: Math.round(performance.now() - createStarted), success: !!id && !error }));
+  if (!id || error) {
+    const reason = error?.code === "23505" ? "duplicate" : error?.message.includes("perfil de jogador") ? "profile" : "create";
+    redirect(`${route}?error=${reason}`);
+  }
+  (await cookies()).set(ACTIVE_LEAGUE_COOKIE, String(id), {
+    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365,
+  });
+  const coverStarted = performance.now();
+  const coverSaved = !(cover instanceof File && cover.size) || await saveTournamentCover(client, String(id), cover);
+  if (cover instanceof File && cover.size) console.info(JSON.stringify({ event: "tournament_create", phase: "cover", durationMs: Math.round(performance.now() - coverStarted), sizeBytes: cover.size, success: coverSaved }));
+  revalidatePath("/", "layout");
+  redirect(coverSaved ? "/" : "/?tournamentCoverError=1");
 }
 
 export async function createQuickLeague(formData: FormData) {
