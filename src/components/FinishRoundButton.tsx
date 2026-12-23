@@ -54,17 +54,24 @@ export function FinishRoundButton({ roundId, roundVersion, status, canManage, re
 
     setLoading(true);
     setError("");
-    const result = await finishRound(roundId, pix, total, { id: recipientId || null, name: recipientName || null }, { expenseItemIds: selectedExpenseIds, expectedVersion });
-    if (!result.success) {
-      setError(result.error || "Nao foi possivel encerrar a rodada.");
+    try {
+      const result = await finishRound(
+        roundId, pix, total, { id: recipientId || null, name: recipientName || null },
+        { expenseItemIds: selectedExpenseIds, expectedVersion },
+      );
+      if (!result.success) {
+        setError(result.error || "Não foi possível encerrar a rodada.");
+        return;
+      }
+      setOpen(false);
+      if ("archived" in result && result.archived) router.push("/lobby?archived=1");
+      else router.refresh();
+    } catch {
+      setError("Não foi possível confirmar o encerramento. Confira o status da rodada antes de tentar novamente.");
+      router.refresh();
+    } finally {
       setLoading(false);
-      return;
     }
-    if ("overallWarning" in result && result.overallWarning) window.alert(result.overallWarning);
-    setOpen(false);
-    setLoading(false);
-    if ("archived" in result && result.archived) router.push("/lobby?archived=1");
-    else router.refresh();
   }
 
   return (

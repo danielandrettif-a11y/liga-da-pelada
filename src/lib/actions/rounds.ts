@@ -1317,6 +1317,30 @@ export async function createRoundWithTeams(
   }
 }
 
+function completeRoundClosure(roundId: string, archived: boolean, shouldRefreshOverall: boolean) {
+  if (archived) revalidatePath("/lobby");
+  revalidatePath(`/rodadas/${roundId}`);
+  revalidatePath("/rodadas");
+  revalidatePath("/convocacao");
+  revalidatePath("/", "layout");
+  revalidatePath("/ranking");
+  revalidatePath("/pagamentos");
+  revalidatePath("/cartola", "layout");
+  revalidateTag("rounds", "max");
+  revalidateTag("ranking", "max");
+
+  if (shouldRefreshOverall) {
+    after(async () => {
+      const refresh = await refreshFluidOverallSafely(`fechamento da rodada ${roundId}`);
+      if (!refresh.success) {
+        await refreshFluidOverallSafely(`nova tentativa após fechamento da rodada ${roundId}`);
+      }
+    });
+  }
+
+  return { success: true as const, archived };
+}
+
 export async function finishRound(roundId: string, paymentPix: string, paymentTotal: number, recipient?: { id?: string | null; name?: string | null }, options?: { expenseItemIds?: string[]; expectedVersion?: string }) {
   try {
     let pix = paymentPix.trim();
@@ -1344,23 +1368,7 @@ export async function finishRound(roundId: string, paymentPix: string, paymentTo
         expenseItemIds: options?.expenseItemIds || [],
         ...(options?.expectedVersion ? { expectedVersion: options.expectedVersion } : {}),
       }));
-      let overallWarning: string | undefined;
-      if (result.shouldRefreshOverall) {
-        let refresh = await refreshFluidOverallSafely(`fechamento da rodada ${roundId}`);
-        if (!refresh.success) refresh = await refreshFluidOverallSafely(`nova tentativa após fechamento da rodada ${roundId}`);
-        if (!refresh.success) overallWarning = "A rodada foi encerrada e os pagamentos foram registrados, mas o OVR não foi atualizado. Consulte a administração do OVR para recalcular.";
-      }
-      if (result.archived) revalidatePath("/lobby");
-      revalidatePath(`/rodadas/${roundId}`);
-      revalidatePath("/rodadas");
-      revalidatePath("/convocacao");
-      revalidatePath("/", "layout");
-      revalidatePath("/ranking");
-      revalidatePath("/pagamentos");
-      revalidatePath("/cartola", "layout");
-      revalidateTag("rounds", "max");
-      revalidateTag("ranking", "max");
-      return { success: true, archived: result.archived, ...(overallWarning ? { overallWarning } : {}) };
+      return completeRoundClosure(roundId, result.archived, result.shouldRefreshOverall);
     }
 
     const { data: scopedRound } = await client.from("rounds").select("id")
@@ -1447,13 +1455,6 @@ export async function finishRound(roundId: string, paymentPix: string, paymentTo
       }
     }
 
-    let overallWarning: string | undefined;
-    if (!fantasyTest && originalRound.status !== "finished") {
-      let refresh = await refreshFluidOverallSafely(`fechamento da rodada ${roundId}`);
-      if (!refresh.success) refresh = await refreshFluidOverallSafely(`nova tentativa após fechamento da rodada ${roundId}`);
-      if (!refresh.success) overallWarning = "A rodada foi encerrada e os pagamentos foram registrados, mas o OVR não foi atualizado. Consulte a administração do OVR para recalcular.";
-    }
-
     let archived = false;
     if (selectedLeague.featureTier === "quick") {
       const { data: archiveResult, error: archiveError } = await client.rpc("archive_quick_league", {
@@ -1463,20 +1464,10 @@ export async function finishRound(roundId: string, paymentPix: string, paymentTo
         console.error("Rodada encerrada, mas a pelada descartável não foi arquivada:", archiveError);
       } else {
         archived = archiveResult === true;
-        revalidatePath("/lobby");
       }
     }
 
-    revalidatePath(`/rodadas/${roundId}`);
-    revalidatePath("/rodadas");
-    revalidatePath("/convocacao");
-    revalidatePath("/", "layout");
-    revalidatePath("/ranking");
-    revalidatePath("/pagamentos");
-    revalidatePath("/cartola", "layout");
-    revalidateTag("rounds", "max");
-    revalidateTag("ranking", "max");
-    return { success: true, archived, ...(overallWarning ? { overallWarning } : {}) };
+    return completeRoundClosure(roundId, archived, !fantasyTest && originalRound.status !== "finished");
   } catch (err: any) {
     console.error("Erro ao encerrar rodada:", err);
     return { success: false, error: err.message };
