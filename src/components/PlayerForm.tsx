@@ -50,6 +50,7 @@ export function PlayerForm({
   const isEditing = !!player;
 
   const [loading, setLoading] = useState(false);
+  const [saveStatus, setSaveStatus] = useState("");
   const [error, setError] = useState("");
   const [activePreviewUrl, setActivePreviewUrl] = useState(player?.avatar_url || "");
   const [alternatePreviewUrl, setAlternatePreviewUrl] = useState(player?.avatar_alternate_url || "");
@@ -207,6 +208,7 @@ export function PlayerForm({
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
+    setSaveStatus(croppedActiveAvatar || croppedAlternateAvatar ? "Enviando foto e salvando perfil…" : "Salvando perfil…");
     setError("");
 
     const formData = new FormData(event.currentTarget);
@@ -231,18 +233,21 @@ export function PlayerForm({
       const result = await savePlayer(player?.id || null, formData);
       if (!result.success) throw new Error(result.error);
 
-      if (player?.id && mode === "admin") {
+      setSaveStatus("Salvando configurações alteradas…");
+      if (player?.id && mode === "admin" && speedRating !== initialSpeedRating) {
         const speedResult = await setPlayerSpeedRating(player.id, speedRating);
         if (!speedResult.success) throw new Error(speedResult.error || "Não foi possível salvar as estrelas de velocidade.");
       }
-      if (player?.id && canManagePrivateBalanceTag) {
+      if (player?.id && canManagePrivateBalanceTag && privateBalanceTag !== initialPrivateBalanceTag) {
         const balanceResult = await setPlayerPrivateBalanceTag(player.id, privateBalanceTag);
         if (!balanceResult.success) throw new Error(balanceResult.error || "Não foi possível salvar a classificação privada.");
       }
 
+      setSaveStatus("Perfil salvo. Atualizando a tela…");
       router.replace(mode === "self" ? "/meu-perfil" : "/admin/jogadores");
       router.refresh();
     } catch (caughtError) {
+      setSaveStatus("");
       setError(caughtError instanceof Error ? caughtError.message : "Ocorreu um erro ao salvar o jogador.");
     } finally {
       setLoading(false);
@@ -595,12 +600,14 @@ export function PlayerForm({
       </fieldset>}
 
       <div className="pt-4 flex flex-col gap-3">
+        {error && <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm font-semibold text-danger">{error}</p>}
+        {loading && saveStatus && <p role="status" className="text-sm font-semibold text-muted">{saveStatus}</p>}
         <button
           type="submit"
           disabled={loading}
           className="w-full bg-accent hover:bg-accent-light text-background font-bold py-3.5 rounded-xl transition-all active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
         >
-          {loading ? "Salvando..." : isEditing ? "Salvar alterações" : "Cadastrar convidado"}
+          {loading ? "Salvando…" : isEditing ? "Salvar alterações" : "Cadastrar convidado"}
         </button>
 
         {isEditing && mode === "admin" && (
