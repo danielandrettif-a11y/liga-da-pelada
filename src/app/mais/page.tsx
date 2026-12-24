@@ -1,3 +1,5 @@
+import { TournamentViewInvite } from "@/components/TournamentViewInvite";
+import { ResetTournament } from "@/components/ResetTournament";
 import { changeTournamentCover } from "@/lib/actions/tournament-cover";
 import Link from "next/link";
 import { FinishSeasonCard } from "@/components/FinishSeasonCard";
@@ -162,6 +164,8 @@ export default async function MaisPage({ searchParams }: MaisPageProps) {
     <Link href="/mais/torneio-vincular" className="glass-card flex min-h-14 items-center justify-between p-4 text-sm font-bold">Vincular convidado à conta <ChevronRight className="h-4 w-4 text-accent" /></Link>
     <Link href="/mais/torneio-administradores" className="glass-card flex min-h-14 items-center justify-between p-4 text-sm font-bold">Administradores <ChevronRight className="h-4 w-4 text-accent" /></Link>
     <LeagueInviteCard returnTo="/mais" />
+    <TournamentViewInvite />
+    <ResetTournament />
     <DeleteTournament name={selectedLeague.name} />
   </main>;
 

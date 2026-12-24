@@ -37,7 +37,7 @@ export default async function JogadoresPage({ searchParams }: PageProps<"/jogado
     <div className="min-w-0 space-y-5">
       <div>
         <h1 className="text-xl font-bold text-foreground">Elenco</h1>
-        <p className="mt-0.5 text-xs text-muted">{tournamentMode ? "Jogadores e torcida do torneio" : "Jogadores, convidados e a comunidade da pelada"}</p>
+        <p className="mt-0.5 text-xs text-muted">{tournamentMode ? "Jogadores do torneio" : "Jogadores, convidados e a comunidade da pelada"}</p>
       </div>
 
       <RosterDirectory

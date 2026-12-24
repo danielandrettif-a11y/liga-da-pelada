@@ -58,6 +58,7 @@ export default async function proxy(request: NextRequest) {
   const isPublicRoute = pathname === '/inicio' || pathname === '/estadio'
     || pathname === '/bq-manager/demo'
     || pathname.startsWith('/login') || pathname.startsWith('/cadastro')
+    || pathname.startsWith('/visualizar-torneio/')
     || pathname.startsWith('/c/')
     || pathname.startsWith('/auth/') || pathname.startsWith('/convite/')
     || pathname.startsWith('/redefinir-senha') || pathname.startsWith('/api/')
@@ -102,6 +103,7 @@ export default async function proxy(request: NextRequest) {
     const canRedirectToPresentation = !pathname.startsWith('/api/')
       && !pathname.startsWith('/internal/')
       && !pathname.startsWith('/auth/')
+      && !pathname.startsWith('/visualizar-torneio/')
       && !pathname.startsWith('/convite/')
       && !pathname.startsWith('/c/')
       && !pathname.startsWith('/login')

@@ -112,15 +112,14 @@ export function RosterDirectory({ officialPlayers, activeGuests, wags, supporter
   const [selectedFilter, setFilter] = useUrlState({ key: "filter", initialValue: initialFilter, defaultValue: "all", allowedValues: ROSTER_FILTERS, history: "replace" });
   const [selectedStatsMode, setStatsMode] = useUrlState({ key: "stats", initialValue: initialStatsMode, defaultValue: "ranked", allowedValues: STATS_MODES, history: "replace" });
   const view = tournamentMode ? "roster" : selectedView;
-  const filter = tournamentMode && selectedFilter !== "supporters" ? "players" : selectedFilter;
+  const filter = tournamentMode ? "players" : selectedFilter;
   const statsMode = tournamentMode ? "ranked" : selectedStatsMode;
-  const filters = tournamentMode ? FILTERS.filter(({ value }) => value === "players" || value === "supporters") : FILTERS;
   const [visibleUnreadPlayerIds, setVisibleUnreadPlayerIds] = useState(unreadPlayerIds);
   const passPanelRef = useRef<HTMLElement>(null);
   const unreadIds = new Set(visibleUnreadPlayerIds);
   const showPlayers = filter === "all" || filter === "players";
   const showWags = filter === "all" || filter === "wags";
-  const showSupporters = filter === "all" || filter === "supporters";
+  const showSupporters = !tournamentMode && (filter === "all" || filter === "supporters");
   const visibleOfficialPlayers = officialPlayers[statsMode];
   const visibleGuests = activeGuests[statsMode];
 
@@ -228,15 +227,15 @@ export function RosterDirectory({ officialPlayers, activeGuests, wags, supporter
       </div>}
 
       {view === "roster" && <>
-        <div className="rounded-2xl border border-border bg-surface p-1.5">
-          <div className={`grid gap-1 ${tournamentMode ? "grid-cols-2" : "grid-cols-4"}`} role="tablist" aria-label="Filtrar elenco por categoria">
-          {filters.map((item) => (
+        {!tournamentMode && <div className="rounded-2xl border border-border bg-surface p-1.5">
+          <div className="grid grid-cols-4 gap-1" role="tablist" aria-label="Filtrar elenco por categoria">
+          {FILTERS.map((item) => (
             <button key={item.value} type="button" role="tab" aria-selected={filter === item.value} onClick={() => setFilter(item.value)} className={`min-w-0 rounded-xl px-1 py-2.5 text-[10px] font-black transition-colors ${filter === item.value ? "bg-accent text-background shadow-[0_0_18px_rgba(204,255,0,.16)]" : "text-muted hover:bg-background hover:text-foreground"}`}>
               <span className="block truncate">{item.label}</span>
             </button>
           ))}
           </div>
-        </div>
+        </div>}
 
       {showPlayers && !tournamentMode && (
         <div className="rounded-2xl border border-border bg-surface p-1.5">
@@ -255,14 +254,14 @@ export function RosterDirectory({ officialPlayers, activeGuests, wags, supporter
       {showPlayers && (
         <section className="scroll-mt-36 space-y-4">
           <SectionDivider title={tournamentMode ? "Jogadores" : "Jogadores oficiais"} subtitle={tournamentMode ? "Participantes do torneio" : statsMode === "ranked" ? "Atletas que disputam o Ranked" : "Desempenho separado nos amistosos"} count={visibleOfficialPlayers.length} />
-          <PlayersStatsGrid players={visibleOfficialPlayers} unreadPlayerIds={unreadIds} playerCosmetics={playerCosmetics} />
+          <PlayersStatsGrid hideProfileBadge={tournamentMode} players={visibleOfficialPlayers} unreadPlayerIds={unreadIds} playerCosmetics={playerCosmetics} />
         </section>
       )}
 
       {showPlayers && visibleGuests.length > 0 && (
         <section className="scroll-mt-36 space-y-4">
           <SectionDivider title="Convidados" subtitle="Participações temporárias com histórico preservado" count={visibleGuests.length} tone="warning" />
-          <PlayersStatsGrid players={visibleGuests} unreadPlayerIds={unreadIds} playerCosmetics={playerCosmetics} />
+          <PlayersStatsGrid hideProfileBadge={tournamentMode} players={visibleGuests} unreadPlayerIds={unreadIds} playerCosmetics={playerCosmetics} />
         </section>
       )}
 
