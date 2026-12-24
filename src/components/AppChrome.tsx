@@ -15,7 +15,8 @@ export function AppChrome({ children, header, navigation, installPrompt }: {
     || pathname === "/login"
     || pathname === "/cadastro"
     || pathname.startsWith("/redefinir-senha")
-    || pathname.startsWith("/convite/");
+    || pathname.startsWith("/convite/")
+    || pathname.startsWith("/visualizar-torneio/");
   const leagueSelectionPage = pathname === "/lobby"
     || pathname.startsWith("/lobby/")
     || pathname === "/peladas";

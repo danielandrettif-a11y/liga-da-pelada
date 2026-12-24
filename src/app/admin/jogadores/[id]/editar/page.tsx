@@ -1,3 +1,4 @@
+import { getSelectedLeague } from "@/lib/league-context";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "@/components/icons";
@@ -15,7 +16,7 @@ export default async function EditarJogadorPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
+  const [{ id }, league] = await Promise.all([params, getSelectedLeague()]);
   const player = await getPlayer(id);
 
   if (!player) {
@@ -50,7 +51,7 @@ export default async function EditarJogadorPage({
       <PlayerForm
         player={player}
         initialSpeedRating={speedRating}
-        canManagePrivateBalanceTag={privateBalance.allowed}
+        canManagePrivateBalanceTag={privateBalance.allowed && !league?.isTournamentMode}
         initialPrivateBalanceTag={privateBalance.tag}
       />
       {player.is_selectable && (player.member_category === "player" || player.member_category === "guest") && <GuestProfileMerge guest={player} candidates={mergeCandidates} />}

@@ -1,3 +1,4 @@
+import { getSelectedLeague } from "@/lib/league-context";
 import { getPlayer, getPlayerAchievementBelts, getPlayerAwardSeasons, getPlayerGoalsByClub, getPlayerMonthlyAwards, getPlayerPlaytime, getPlayerRoundHistory } from "@/lib/actions/players";
 import { getPlayerFitnessSummaries } from "@/lib/actions/fitness";
 import { aggregatePlayerStats, calculateWinRate, formatDateShort, formatDuration } from "@/lib/utils";
@@ -106,6 +107,7 @@ export default async function JogadorPerfilPage({ params, searchParams }: PagePr
     showcase: readPreviewValue(query.showcase),
     pitch: readPreviewValue(query.pitch),
   } : {};
+  const tournamentLeague = await getSelectedLeague();
   const [player, officialHistory, friendlyHistory, awardSeasons, monthlyAwards, achievementBelts, fitness, clubGoals, fantasySummary, equippedCosmetics, previewCosmetics, playtime, overallMap] = await Promise.all([
     getPlayer(id),
     getPlayerRoundHistory(id, "official"),
@@ -245,7 +247,7 @@ export default async function JogadorPerfilPage({ params, searchParams }: PagePr
             ) : null}
             <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
               <span className="rounded-full border border-border bg-surface/50 backdrop-blur-xs px-2.5 py-1 text-[9px] font-black uppercase text-muted">{categoryLabel}</span>
-              {isPlayable && <PlayerProfileBadge profile={player.player_profile} isGoalkeeper={player.is_goalkeeper} />}
+              {isPlayable && !tournamentLeague?.isTournamentMode && <PlayerProfileBadge profile={player.player_profile} isGoalkeeper={player.is_goalkeeper} />}
             </div>
             {isPlayable && (
               <p className="mt-2 rounded-full border border-white/10 bg-black/25 px-3 py-1 text-[9px] font-bold text-muted">

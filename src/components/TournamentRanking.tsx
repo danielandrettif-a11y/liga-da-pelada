@@ -98,6 +98,7 @@ export async function TournamentRanking({ individual = false }: { individual?: b
       <Link href="/ranking?aba=individual" aria-current={individual ? "page" : undefined} className={`rounded-xl p-3 text-center text-sm font-black ${individual ? "bg-accent text-background" : "text-muted"}`}>Individual</Link>
     </nav>
     {individual ? <section className="space-y-3">
+      <p className="px-1 text-xs leading-5 text-muted">Gol +5 · Assistência +3 · Jogo sem sofrer gol +3 · Vitória +2 · Título +4 · Cada gol sofrido −1</p>
       <div className="rounded-2xl border border-accent/20 bg-gradient-to-br from-accent/15 via-surface to-background p-4">
         <div className="flex items-center gap-3"><span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent text-2xl">🏅</span><div><h2 className="font-athletic text-2xl font-black uppercase">Os destaques em campo</h2><p className="mt-0.5 text-xs text-muted">A disputa individual do torneio</p></div></div>
         <p className="mt-3 border-t border-white/10 pt-3 text-[11px] leading-relaxed text-muted">Gol +5 · Assistência +3 · Sem sofrer gol +3 · Vitória +2 · Campeão +4</p>

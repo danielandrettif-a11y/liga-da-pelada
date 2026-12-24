@@ -31,7 +31,7 @@ export default async function AdminJogadoresPage() {
       </div>
       <Link href="/admin/importar-lista" className="block rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm font-bold text-accent">Importar lista de nomes (TXT) →</Link>
       {league?.isTournamentMode && <Link href="/admin/jogadores/avaliacoes-torneio" className="block rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm font-bold text-accent">Avaliar jogadores para o torneio →</Link>}
-      <AdminRosterDirectory players={players} adminPlayerIds={adminPlayerIds} speedRatings={speedRatings} />
+      <AdminRosterDirectory tournamentMode={Boolean(league?.isTournamentMode)} players={players} adminPlayerIds={adminPlayerIds} speedRatings={speedRatings} />
     </div>
   );
 }

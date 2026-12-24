@@ -50,8 +50,10 @@ export function PlayersStatsGrid({
   players,
   unreadPlayerIds = new Set<string>(),
   playerCosmetics,
+  hideProfileBadge = false,
 }: {
   players: PlayerStats[];
+  hideProfileBadge?: boolean;
   unreadPlayerIds?: Set<string>;
   playerCosmetics?: Record<string, EquippedCosmeticsSummary>;
 }) {
@@ -122,7 +124,7 @@ export function PlayersStatsGrid({
                       />
                       <div className="min-w-0 flex-1 pt-0.5">
                         <p title={player.name} className="break-words text-base font-black leading-5 text-foreground drop-shadow-sm">{rosterDisplayName(player.name)}</p>
-                        <div className="mt-1"><PlayerProfileBadge profile={player.player_profile} isGoalkeeper={player.is_goalkeeper} /></div>
+                        {!hideProfileBadge && <div className="mt-1"><PlayerProfileBadge profile={player.player_profile} isGoalkeeper={player.is_goalkeeper} /></div>}
                       </div>
                       {player.overall != null && (
                         <div className="shrink-0 rounded-xl border border-accent/40 bg-accent/10 px-2 py-1.5 text-center shadow-[0_0_14px_rgba(204,255,0,.12)]">

@@ -155,3 +155,27 @@ export async function cancelTournamentDraft(draftId: string): Promise<{ error?: 
   if (error) return { error: error.message };
   revalidatePath("/", "layout"); return {};
 }
+
+export async function resetTournament(redraw: boolean): Promise<{ error?: string; roundId?: string }> {
+  const [account, league] = await Promise.all([getCurrentAccount(), getSelectedLeague()]);
+  if (!account.isAdmin || league?.role !== "admin" || !league.isTournamentMode) return { error: "Acesso restrito ao administrador do torneio." };
+  let teams: string[][] | null = null;
+  if (redraw) {
+    const { data: tournament, error } = await account.client.from("tournaments")
+      .select("rounds!inner(id,league_id,teams(id,position,team_players(player_id)))")
+      .eq("rounds.league_id", league.id).maybeSingle();
+    if (error || !tournament) return { error: error?.message || "Torneio ainda não iniciado." };
+    const round = Array.isArray(tournament.rounds) ? tournament.rounds[0] : tournament.rounds;
+    const current = round?.teams || [];
+    const ids = current.flatMap((team: { team_players: { player_id: string }[] }) => team.team_players.map((player) => player.player_id));
+    const draw = await drawTournamentPlayers(ids, current.length);
+    if (!draw.success || !draw.teams) return { error: draw.error || "Não foi possível sortear os times." };
+    teams = draw.teams;
+  }
+  const { data, error } = await account.client.rpc("reset_tournament", { p_league: league.id, p_teams: teams });
+  if (error) return { error: error.message };
+  for (const path of ["/", "/mais", "/mais/torneios", "/ranking", "/jogadores", "/rodadas", `/rodadas/${data}`]) revalidatePath(path);
+  revalidateTag("rounds", "max");
+  revalidateTag("ranking", "max");
+  return { roundId: data as string };
+}
