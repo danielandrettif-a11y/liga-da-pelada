@@ -205,19 +205,19 @@ CREATE FUNCTION public.read_player_global_profile(
   p_player_id uuid DEFAULT NULL, p_year integer DEFAULT NULL, p_achievements boolean DEFAULT false
 ) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
-DECLARE viewer uuid := auth.uid(); owner_id uuid; subject_id uuid; identity jsonb;
+DECLARE viewer uuid := auth.uid(); profile_owner_user_id uuid; subject_id uuid; identity jsonb;
 BEGIN
   IF viewer IS NULL THEN RETURN NULL; END IF;
-  SELECT a.user_id, a.player_id INTO owner_id, subject_id
+  SELECT a.user_id, a.player_id INTO profile_owner_user_id, subject_id
   FROM public.account_profiles a
   WHERE (p_player_id IS NULL AND a.user_id = viewer)
      OR (p_player_id IS NOT NULL AND a.player_id = p_player_id);
   IF NOT FOUND THEN RETURN NULL; END IF;
-  IF owner_id <> viewer AND NOT EXISTS (
+  IF profile_owner_user_id <> viewer AND NOT EXISTS (
     SELECT 1 FROM public.league_members me
     JOIN public.league_members colleague ON colleague.league_id = me.league_id AND colleague.is_active
     JOIN public.leagues league ON league.id = me.league_id AND league.is_active
-    WHERE me.user_id = viewer AND me.is_active AND colleague.user_id = owner_id
+    WHERE me.user_id = viewer AND me.is_active AND colleague.user_id = profile_owner_user_id
   ) THEN RETURN NULL; END IF;
 
   SELECT jsonb_build_object('name', p.name, 'nickname', p.nickname, 'avatar', p.avatar_url,
@@ -231,7 +231,7 @@ BEGIN
   LEFT JOIN public.fantasy_cosmetics banner ON banner.id = look.banner_cosmetic_id
   LEFT JOIN public.fantasy_cosmetics title ON title.id = look.title_cosmetic_id
   LEFT JOIN public.fantasy_cosmetics nameplate ON nameplate.id = look.nameplate_cosmetic_id
-  WHERE a.user_id = owner_id;
+  WHERE a.user_id = profile_owner_user_id;
 
   RETURN (
     WITH own_rounds AS MATERIALIZED (
