@@ -60,10 +60,16 @@ export async function savePlayerProfile(
       provisionalCreated = true;
     }
 
-    for (const asset of [input.activeAvatar, input.alternateAvatar]) {
-      if (!asset) continue;
-      uploaded.push({ slot: asset.slot, ...await storage.upload(id, asset, accessToken) });
+    const assets = [input.activeAvatar, input.alternateAvatar]
+      .filter((asset): asset is PlayerAvatarAsset => asset !== null);
+    const uploads = await Promise.allSettled(assets.map(async (asset) => ({
+      slot: asset.slot, ...await storage.upload(id, asset, accessToken),
+    })));
+    for (const result of uploads) {
+      if (result.status === "fulfilled") uploaded.push(result.value);
     }
+    const failedUpload = uploads.find((result) => result.status === "rejected");
+    if (failedUpload?.status === "rejected") throw failedUpload.reason;
     for (const item of uploaded) {
       if (item.slot === "active") urls.active = item.publicUrl;
       else urls.alternate = item.publicUrl;
