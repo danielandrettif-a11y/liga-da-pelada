@@ -349,6 +349,32 @@ describe("roster HTTP routes", () => {
     expect(playerManagementRepository.create).not.toHaveBeenCalled();
   });
 
+  it("receives a cropped PNG avatar through the profile upload", async () => {
+    const { app, playerAvatarStorage, playerProfileRepository } = fixture(true);
+    const leagueId = "00000000-0000-4000-8000-000000000010";
+    const boundary = "profile-avatar-boundary";
+    const image = Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]);
+    playerAvatarStorage.upload.mockResolvedValue({ publicUrl: "https://example.test/new.png", path: "new.png" });
+    const payload = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="name"\r\n\r\nJogador\r\n`
+        + `--${boundary}\r\nContent-Disposition: form-data; name="member_category"\r\n\r\nguest\r\n`
+        + `--${boundary}\r\nContent-Disposition: form-data; name="avatar_active"; filename="avatar.png"\r\nContent-Type: image/png\r\n\r\n`),
+      image,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    const response = await app.inject({
+      method: "POST", url: `/api/roster/leagues/${leagueId}/player-profiles`,
+      headers: { authorization: "Bearer valid-token", "content-type": `multipart/form-data; boundary=${boundary}` },
+      payload,
+    });
+    expect(response.statusCode).toBe(201);
+    expect(playerAvatarStorage.upload).toHaveBeenCalledWith(expect.any(String),
+      expect.objectContaining({ contentType: "image/png", bytes: image }), "valid-token");
+    expect(playerProfileRepository.saveProfile).toHaveBeenLastCalledWith(
+      leagueId, expect.objectContaining({ avatarUrl: "https://example.test/new.png" }), false, expect.anything(),
+    );
+  });
+
   it("saves multipart player profiles and deletes through authenticated scoped routes", async () => {
     const { app, playerProfileRepository } = fixture(true);
     const leagueId = "00000000-0000-4000-8000-000000000010";

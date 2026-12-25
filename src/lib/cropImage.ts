@@ -39,5 +39,12 @@ export async function createCroppedAvatar(source: string, crop: Area) {
   });
 
   if (!blob) throw new Error("Não foi possível recortar a foto.");
-  return new File([blob], "avatar.webp", { type: "image/webp" });
+  const extensions: Record<string, string> = {
+    "image/webp": "webp",
+    "image/png": "png",
+    "image/jpeg": "jpg",
+  };
+  const extension = extensions[blob.type];
+  if (!extension) throw new Error("Seu navegador não conseguiu preparar a foto em um formato aceito.");
+  return new File([blob], `avatar.${extension}`, { type: blob.type });
 }
