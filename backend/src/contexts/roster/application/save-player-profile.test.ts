@@ -47,6 +47,22 @@ describe("save player profile application", () => {
     expect(repository.delete).toHaveBeenCalledWith(leagueId, expect.any(String), actor);
   });
 
+  it("uploads both photos concurrently and removes the successful upload if the other fails", async () => {
+    const { repository, storage } = fixture();
+    let finishFirst!: (value: { path: string; publicUrl: string }) => void;
+    storage.upload.mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }));
+    storage.upload.mockRejectedValueOnce(new Error("upload failed"));
+    const png = { contentType: "image/png", bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]) };
+    const save = savePlayerProfile(leagueId, playerId, {
+      name: "Jogador", member_category: "guest", activeAvatar: png, alternateAvatar: png,
+    }, actor, "token", repository, storage);
+    await vi.waitFor(() => expect(storage.upload).toHaveBeenCalledTimes(2));
+    finishFirst({ path: `${playerId}/new.png`, publicUrl: "https://example.test/new.png" });
+    await expect(save).rejects.toThrow("upload failed");
+    expect(storage.remove).toHaveBeenCalledWith([`${playerId}/new.png`], "token");
+    expect(repository.saveProfile).not.toHaveBeenCalled();
+  });
+
   it("promotes a guest using the same player identity", async () => {
     const { repository, storage } = fixture();
     await expect(savePlayerProfile(leagueId, playerId, {

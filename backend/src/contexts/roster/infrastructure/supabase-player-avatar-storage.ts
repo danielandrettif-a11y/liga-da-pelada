@@ -68,7 +68,7 @@ export function supabasePlayerAvatarStorage(
         method: "DELETE",
         headers: { ...headers(accessToken), "content-type": "application/json" },
         body: JSON.stringify({ prefixes: paths }),
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(2000),
       });
       if (!response.ok) throw await storageFailure(response);
     },
