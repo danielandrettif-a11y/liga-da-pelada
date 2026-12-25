@@ -3,7 +3,8 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, Lock, ShoppingCart, Sparkles } from "@/components/icons";
-import { purchaseSeasonPassShopItem, type SeasonPassShop, type SeasonPassShopItem } from "@/lib/actions/cosmetics";
+import { buyAccountPassCosmetic } from "@/lib/actions/account-pass";
+import { type SeasonPassShop, type SeasonPassShopItem } from "@/lib/actions/cosmetics";
 import { COSMETIC_SLOT_LABELS, cosmeticFrameImage, cosmeticImage, cosmeticVisual, rarityClass } from "@/lib/fantasy/cosmetics";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { CosmeticTitlePreview } from "@/components/fantasy/CosmeticTitlePreview";
@@ -15,7 +16,7 @@ export function SeasonPassShop({ shop }: { shop: SeasonPassShop }) {
   const buy = (item: SeasonPassShopItem) => {
     if (!window.confirm(`Comprar ${item.cosmetic.name} por ${item.pricePoints} pontos da trilha extra?`)) return;
     startTransition(async () => {
-      const result = await purchaseSeasonPassShopItem(item.id);
+      const result = await buyAccountPassCosmetic(item.id);
       if (result.success) router.refresh();
       else window.alert(result.error || "Não foi possível concluir a compra.");
     });
@@ -24,7 +25,7 @@ export function SeasonPassShop({ shop }: { shop: SeasonPassShop }) {
   const status = !shop.hasStarted
     ? "A loja é pessoal: ela começa a ser montada quando você escolher seu primeiro pacote do Passe."
     : shop.items.length === 0
-        ? "Você já resgatou todos os itens que ficaram disponíveis para esta temporada."
+        ? "Você já resgatou todos os itens que ficaram disponíveis na sua trilha."
         : "Use seus pontos extras para comprar as opções que não escolheu. O novo campo é liberado na casa 40.";
   // A action já devolve apenas ofertas ainda não compradas.
   const availableItems = shop.items;

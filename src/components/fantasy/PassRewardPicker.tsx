@@ -4,7 +4,8 @@ import Image from "next/image";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Sparkles, X } from "@/components/icons";
-import { claimPassCosmetic, type CosmeticPassReward } from "@/lib/actions/cosmetics";
+import { claimAccountPassCosmetic } from "@/lib/actions/account-pass";
+import { type CosmeticPassReward } from "@/lib/actions/cosmetics";
 import { cosmeticImage, cosmeticVisual, COSMETIC_SLOT_LABELS, rarityClass, type CosmeticItem } from "@/lib/fantasy/cosmetics";
 import { useDialogViewport } from "@/lib/useDialogViewport";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -23,7 +24,7 @@ export function PassRewardPicker({ reward, progress, playerName, playerAvatarUrl
   const chosenId = reward.selectedCosmeticId;
   const hasChoice = reward.options.length > 1;
   const choose = (item: CosmeticItem) => startTransition(async () => {
-    const result = await claimPassCosmetic(reward.id, item.id);
+    const result = await claimAccountPassCosmetic(reward.id, item.id);
     if (result.success) { onClaimed?.(reward.id); router.refresh(); onClose(); }
     else window.alert(result.error || "Não foi possível resgatar.");
   });

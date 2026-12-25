@@ -3,7 +3,7 @@ import type { CosmeticsDashboardRows } from "../domain/dashboard-types";
 
 type DashboardReadInput = {
   userId: string;
-  leagueId: string;
+  leagueId: string | null;
   seasonId: string | null;
   isAdmin: boolean;
 };
@@ -13,7 +13,7 @@ export async function readCosmeticsDashboardRows(
   client: SupabaseClient,
   input: DashboardReadInput,
 ): Promise<CosmeticsDashboardRows | null> {
-  const { data: fantasySeason } = input.seasonId
+  const { data: fantasySeason } = input.seasonId && input.leagueId
     ? await client.from("fantasy_seasons").select("id")
       .eq("season_id", input.seasonId).eq("league_id", input.leagueId).maybeSingle()
     : { data: null };

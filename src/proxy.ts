@@ -74,7 +74,7 @@ export default async function proxy(request: NextRequest) {
   if (pathname === '/' && !user) return NextResponse.redirect(new URL('/inicio', origin))
 
   if (user) {
-    const needsMembershipContext = !isPublicRoute && !isLeagueSelectionRoute && pathname !== '/'
+    const needsMembershipContext = !isPublicRoute && !isLeagueSelectionRoute && !isAccountRoute && pathname !== '/'
     const membershipStartedAt = performance.now()
     const { data: memberships } = needsMembershipContext
       ? await supabase
@@ -141,10 +141,10 @@ export default async function proxy(request: NextRequest) {
   }
 
   if (!isPublicRoute && !user) return NextResponse.redirect(loginUrl)
-  if (pathname !== '/' && !isPublicRoute && !isLeagueSelectionRoute && user && !hasMembership) {
+  if (pathname !== '/' && !isPublicRoute && !isLeagueSelectionRoute && !isAccountRoute && user && !hasMembership) {
     return NextResponse.redirect(new URL('/lobby', origin))
   }
-  if (pathname !== '/' && !isPublicRoute && !isLeagueSelectionRoute && user && needsLeagueChoice) {
+  if (pathname !== '/' && !isPublicRoute && !isLeagueSelectionRoute && !isAccountRoute && user && needsLeagueChoice) {
     return NextResponse.redirect(new URL('/lobby', origin))
   }
   const isFullFeatureRoute = pathname.startsWith('/cartola') || pathname.startsWith('/bq-manager')

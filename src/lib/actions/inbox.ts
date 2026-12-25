@@ -1,5 +1,7 @@
 "use server";
 
+import { readAccountPass } from "@/lib/account-pass";
+
 import { revalidatePath } from "next/cache";
 import { cache } from "react";
 import { getCurrentAccount } from "@/lib/auth";
@@ -174,19 +176,24 @@ export async function getMyInboxNotifications(): Promise<InboxNotification[]> {
       });
     }
 
-    // Recompensas do Passe: uma notificação por escolha pendente e por pacote entregue.
+    const trail = await readAccountPass(true).catch(() => null);
+    for (const reward of trail?.cosmetics.rewards || []) {
+      if (!trail || reward.house > trail.pass.progress || reward.selectedCosmeticId) continue;
+      desired.push({
+        type: "fantasy_pass_cosmetic_reward", key: `account-pass:reward:${reward.id}`,
+        title: "✨ Recompensa da Trilha BQ liberada",
+        body: `A casa ${reward.house} abriu uma escolha cosmética para o seu perfil.`,
+        href: `/meu-perfil?aba=trilha&reward=${reward.id}`,
+      });
+    }
+
+    // Os pacotes de cartas continuam na temporada do Cartola.
     if (fantasySeason) {
-      const [{ data: pass }, { data: rewards }, { data: choices }, { data: passPacks }] = await Promise.all([
-        account.client.from("fantasy_season_passes").select("progress").eq("fantasy_season_id", fantasySeason.id).eq("user_id", account.user.id).maybeSingle(),
+      const [{ data: rewards }, { data: passPacks }] = await Promise.all([
         account.client.from("fantasy_season_pass_rewards").select("id, house, reward_type, card_tier").eq("fantasy_season_id", fantasySeason.id),
-        account.client.from("fantasy_user_cosmetic_reward_choices").select("reward_id").eq("user_id", account.user.id),
         account.client.from("fantasy_round_packs").select("id, status, fantasy_season_pass_reward_id, card_tier").eq("user_id", account.user.id).eq("source", "season_pass").in("status", ["available", "opened"]),
       ]);
-      const chosen = new Set((choices || []).map((choice: any) => choice.reward_id));
       const currentRewardIds = new Set((rewards || []).map((reward: any) => reward.id));
-      for (const reward of rewards || []) {
-        if (reward.reward_type === "cosmetic_choice" && Number(reward.house) <= Number(pass?.progress || 0) && !chosen.has(reward.id)) desired.push({ type: "fantasy_pass_cosmetic_reward", key: `pass:reward:${reward.id}`, title: "✨ Recompensa do Passe liberada", body: `A casa ${reward.house} abriu uma escolha cosmética para o seu perfil.`, href: `/jogadores?tab=passe&reward=${reward.id}` });
-      }
       for (const pack of passPacks || []) {
         if (!currentRewardIds.has(pack.fantasy_season_pass_reward_id)) continue;
         desired.push({ type: "fantasy_pass_pack", key: `pass:pack:${pack.id}`, title: "🎴 Pacote do Passe disponível", body: `Seu pacote ${pack.card_tier === "gold" ? "Ouro" : "Bronze"} está pronto para abrir no Cartola.`, href: `/cartola?pack=${pack.id}` });

@@ -29,8 +29,10 @@ export function PlayerForm({
   initialSpeedRating = null,
   canManagePrivateBalanceTag = false,
   initialPrivateBalanceTag = null,
+  tournamentEdit = false,
 }: {
   player?: Player;
+  tournamentEdit?: boolean;
   mode?: "admin" | "self";
   frameKey?: string | null;
   auraKey?: string | null;
@@ -212,6 +214,10 @@ export function PlayerForm({
     setError("");
 
     const formData = new FormData(event.currentTarget);
+    if (tournamentEdit && player) {
+      formData.set("nickname", player.nickname || "");
+      formData.set("is_selectable", String(player.is_selectable));
+    }
     formData.delete("overall_traits");
     formData.delete("avatar_active");
     formData.delete("avatar_alternate");
@@ -244,7 +250,7 @@ export function PlayerForm({
       }
 
       setSaveStatus("Perfil salvo. Atualizando a tela…");
-      router.replace(mode === "self" ? "/meu-perfil" : "/admin/jogadores");
+      router.replace(mode === "self" ? "/meu-perfil?aba=perfil" : "/admin/jogadores");
       router.refresh();
     } catch (caughtError) {
       setSaveStatus("");
@@ -397,6 +403,7 @@ export function PlayerForm({
         />
       </div>
 
+      <div hidden={tournamentEdit}>
       {mode === "admin" && (
         <div className="space-y-1.5">
           <label htmlFor="profile_bio" className="text-xs font-bold uppercase tracking-wider text-muted">
@@ -599,6 +606,7 @@ export function PlayerForm({
         {memberCategory === "guest" && <p className="text-[10px] leading-4 text-warning">Convidado pode ser avaliado agora, mas só ganha OVR quando for convertido em jogador oficial.</p>}
       </fieldset>}
 
+      </div>
       <div className="pt-4 flex flex-col gap-3">
         {error && <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm font-semibold text-danger">{error}</p>}
         {loading && saveStatus && <p role="status" className="text-sm font-semibold text-muted">{saveStatus}</p>}
@@ -610,7 +618,7 @@ export function PlayerForm({
           {loading ? "Salvando…" : isEditing ? "Salvar alterações" : "Cadastrar convidado"}
         </button>
 
-        {isEditing && mode === "admin" && (
+        {isEditing && mode === "admin" && !tournamentEdit && (
           <button
             type="button"
             onClick={handleDelete}

@@ -977,13 +977,16 @@ export async function savePlayer(playerId: string | null, formData: FormData) {
   const query = playerId
     ? client.from("players").update({
         name: playerData.name,
-        nickname: playerData.nickname,
-        ...(isLeagueAdmin ? { profile_bio: playerData.profile_bio } : {}),
+        ...(!selectedLeague.isTournamentMode ? {
+          nickname: playerData.nickname,
+          ...(isLeagueAdmin ? { profile_bio: playerData.profile_bio } : {}),
+        } : {}),
         avatar_url: playerData.avatar_url,
         avatar_alternate_url: playerData.avatar_alternate_url,
-        ...(isLeagueAdmin ? {
+        ...(isLeagueAdmin && !selectedLeague.isTournamentMode ? {
           is_goalkeeper: playerData.is_goalkeeper,
-          ...(!selectedLeague.isTournamentMode ? { member_category: memberCategory, is_selectable: isSelectable } : {}),
+          member_category: memberCategory,
+          is_selectable: isSelectable,
         } : {}),
       }).eq("id", id)
     : client.from("players").insert([playerData]);
@@ -1015,9 +1018,8 @@ export async function savePlayer(playerId: string | null, formData: FormData) {
       await client.from("players").delete().eq("id", id);
       return { success: false, error: membershipError.message };
     }
-  } else if (isLeagueAdmin) {
+  } else if (isLeagueAdmin && !selectedLeague.isTournamentMode) {
     const { error: membershipError } = await client.from("league_members").update({
-      ...(selectedLeague.isTournamentMode ? { member_category: memberCategory, is_selectable: isSelectable } : {}),
       player_profile: playerData.player_profile,
       initial_player_profile: playerData.player_profile,
       overall_traits: playerData.overall_traits,

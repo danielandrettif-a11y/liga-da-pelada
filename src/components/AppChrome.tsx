@@ -11,7 +11,7 @@ export function AppChrome({ children, header, navigation, installPrompt }: {
 }) {
   const pathname = usePathname();
   const publicPage = pathname === "/inicio" || pathname === "/estadio";
-  const accountPage = pathname === "/meu-perfil"
+  const accountPage = pathname === "/meu-perfil" || pathname.startsWith("/meu-perfil/")
     || pathname === "/login"
     || pathname === "/cadastro"
     || pathname.startsWith("/redefinir-senha")
