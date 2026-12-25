@@ -22,7 +22,7 @@ import { NextRoundBanner } from "@/components/NextRoundBanner";
 import { OpenCallupBanner } from "@/components/OpenCallupBanner";
 import { HomeLastRoundSummary } from "@/components/HomeLastRoundSummary";
 import { getCurrentAccount, getCurrentAccountIdentity } from "@/lib/auth";
-import { getSeasonPassDashboard } from "@/lib/actions/fantasy";
+import { readAccountPass } from "@/lib/account-pass";
 import { SeasonPassBanner } from "@/components/fantasy/SeasonPassBanner";
 import { getPreviousMonthAwardWinners } from "@/lib/actions/players";
 import { LeagueInviteCard } from "@/components/LeagueInviteCard";
@@ -64,8 +64,8 @@ function IncompleteProfileBanner() {
 }
 
 async function HomeSeasonPass() {
-  const data = await getSeasonPassDashboard().catch(() => null);
-  return <SeasonPassBanner pass={data || undefined} compact />;
+  const data = await readAccountPass(false).catch(() => null);
+  return <SeasonPassBanner pass={data?.pass} compact />;
 }
 
 async function HomePreviousSeason() {

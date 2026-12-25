@@ -136,8 +136,11 @@ export function pgPlayerProfileRepository(pool: Pool): PlayerProfileRepository {
 
       await client.query(
         `UPDATE public.players player
-            SET name = $2::text, nickname = $3::text, profile_bio = $4::text, avatar_url = $5::text,
-                avatar_alternate_url = $6::text, is_goalkeeper = $7::boolean,
+            SET name = $2::text,
+                nickname = CASE WHEN league.is_tournament_mode THEN player.nickname ELSE $3::text END,
+                profile_bio = CASE WHEN league.is_tournament_mode THEN player.profile_bio ELSE $4::text END,
+                avatar_url = $5::text, avatar_alternate_url = $6::text,
+                is_goalkeeper = CASE WHEN league.is_tournament_mode THEN player.is_goalkeeper ELSE $7::boolean END,
                 member_category = CASE WHEN league.is_tournament_mode THEN player.member_category ELSE $8::text END,
                 is_selectable = CASE WHEN league.is_tournament_mode THEN player.is_selectable ELSE $9::boolean END
           FROM public.leagues league
@@ -152,7 +155,8 @@ export function pgPlayerProfileRepository(pool: Pool): PlayerProfileRepository {
         await client.query(
           `UPDATE public.league_members
               SET player_profile = $3::text, initial_player_profile = $3::text, overall_traits = $4::text[], member_category = $5::text, is_selectable = $6::boolean
-            WHERE league_id = $1::uuid AND player_id = $2::uuid AND is_active`,
+            WHERE league_id = $1::uuid AND player_id = $2::uuid AND is_active
+              AND EXISTS (SELECT 1 FROM public.leagues WHERE id = $1::uuid AND NOT is_tournament_mode)`,
           [leagueId, command.playerId, command.playerProfile, command.overallTraits, command.memberCategory, command.isSelectable],
         );
       }

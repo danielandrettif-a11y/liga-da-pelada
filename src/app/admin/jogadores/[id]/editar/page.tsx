@@ -23,9 +23,9 @@ export default async function EditarJogadorPage({
     notFound();
   }
   const [speedRatings, privateBalance, mergeCandidates] = await Promise.all([
-    getPlayerSpeedRatings(),
-    getPlayerPrivateBalanceTag(player.id),
-    player.is_selectable && (player.member_category === "player" || player.member_category === "guest")
+    league?.isTournamentMode ? Promise.resolve({} as Record<string, 1 | 2 | 3 | null>) : getPlayerSpeedRatings(),
+    league?.isTournamentMode ? Promise.resolve({ allowed: false, tag: null }) : getPlayerPrivateBalanceTag(player.id),
+    !league?.isTournamentMode && player.is_selectable && (player.member_category === "player" || player.member_category === "guest")
       ? getRegisteredMergeCandidates(player.id)
       : Promise.resolve([]),
   ]);
@@ -50,11 +50,12 @@ export default async function EditarJogadorPage({
 
       <PlayerForm
         player={player}
+        tournamentEdit={Boolean(league?.isTournamentMode)}
         initialSpeedRating={speedRating}
         canManagePrivateBalanceTag={privateBalance.allowed && !league?.isTournamentMode}
         initialPrivateBalanceTag={privateBalance.tag}
       />
-      {player.is_selectable && (player.member_category === "player" || player.member_category === "guest") && <GuestProfileMerge guest={player} candidates={mergeCandidates} />}
+      {!league?.isTournamentMode && player.is_selectable && (player.member_category === "player" || player.member_category === "guest") && <GuestProfileMerge guest={player} candidates={mergeCandidates} />}
     </div>
   );
 }

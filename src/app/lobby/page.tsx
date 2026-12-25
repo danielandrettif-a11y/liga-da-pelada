@@ -81,6 +81,8 @@ export default async function LobbyPage({ searchParams }: { searchParams: Promis
       </Link>
     </nav>
 
+    <Link href="/meu-perfil" className="glass-card flex min-h-14 items-center justify-between p-4 text-sm font-black text-accent">Ver meu perfil <ChevronRight className="h-4 w-4" /></Link>
+
     {entryDestination && <section className="rounded-2xl border border-accent/35 bg-accent/10 p-4" aria-labelledby="entry-flow-title"><p className="text-[10px] font-black uppercase text-accent">Apresentação concluída</p><h2 id="entry-flow-title" className="mt-1 text-balance font-athletic text-xl font-black uppercase text-white">Agora escolha sua pelada</h2><p className="mt-2 text-pretty text-xs leading-5 text-muted">Ao entrar em um clube, os próximos acessos voltarão a abrir diretamente na última pelada usada.</p>{entryDestination.startsWith("/convite/") && <form action={continueEntryFlow} className="mt-3"><button type="submit" className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-black text-background">Continuar convite</button></form>}</section>}
 
     {error && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger">A operação não foi concluída. Atualize a página e tente novamente.</p>}{added && <p role="status" className="rounded-xl border border-accent/30 bg-accent/10 p-3 text-sm text-accent">Conta adicionada à pelada.</p>}{deleted && <p role="status" className="rounded-xl border border-accent/30 bg-accent/10 p-3 text-sm text-accent">Pelada excluída.</p>}{archived && <p role="status" className="rounded-xl border border-accent/30 bg-accent/10 p-3 text-sm text-accent">Pelada encerrada e arquivada. O histórico e os pagamentos continuam disponíveis abaixo.</p>}

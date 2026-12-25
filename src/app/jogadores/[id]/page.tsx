@@ -1,3 +1,4 @@
+import { getCurrentAccount } from "@/lib/auth";
 import { getSelectedLeague } from "@/lib/league-context";
 import { getPlayer, getPlayerAchievementBelts, getPlayerAwardSeasons, getPlayerGoalsByClub, getPlayerMonthlyAwards, getPlayerPlaytime, getPlayerRoundHistory } from "@/lib/actions/players";
 import { getPlayerFitnessSummaries } from "@/lib/actions/fitness";
@@ -107,8 +108,11 @@ export default async function JogadorPerfilPage({ params, searchParams }: PagePr
     showcase: readPreviewValue(query.showcase),
     pitch: readPreviewValue(query.pitch),
   } : {};
-  const tournamentLeague = await getSelectedLeague();
-  const [player, officialHistory, friendlyHistory, awardSeasons, monthlyAwards, achievementBelts, fitness, clubGoals, fantasySummary, equippedCosmetics, previewCosmetics, playtime, overallMap] = await Promise.all([
+  const [tournamentLeague, { client, user }] = await Promise.all([getSelectedLeague(), getCurrentAccount()]);
+  const accountLink = user && !isPreviewRequested
+    ? client.from("account_profiles").select("player_id").eq("player_id", id).maybeSingle()
+    : Promise.resolve({ data: null });
+  const [player, officialHistory, friendlyHistory, awardSeasons, monthlyAwards, achievementBelts, fitness, clubGoals, fantasySummary, equippedCosmetics, previewCosmetics, playtime, overallMap, linkedAccount] = await Promise.all([
     getPlayer(id),
     getPlayerRoundHistory(id, "official"),
     getPlayerRoundHistory(id, "friendly"),
@@ -122,6 +126,7 @@ export default async function JogadorPerfilPage({ params, searchParams }: PagePr
     isPreviewRequested ? getAdminCosmeticsPreview(id, previewLoadout) : Promise.resolve(null),
     getPlayerPlaytime(id),
     getLatestPlayerCardOverallMap(),
+    accountLink,
   ]);
   if (!player) notFound();
   const cosmetics = previewCosmetics || equippedCosmetics;
@@ -196,6 +201,7 @@ export default async function JogadorPerfilPage({ params, searchParams }: PagePr
             <ArrowLeft className="h-5 w-5 text-muted" />
           </Link>
           <h1 className="text-sm font-bold uppercase tracking-wider text-foreground">Perfil</h1>
+          {linkedAccount.data && <Link href={`/meu-perfil/${id}`} className="ml-auto rounded-xl border border-accent/30 bg-background/75 px-3 py-2 text-xs font-bold text-accent">Ver carreira</Link>}
         </div>
 
         {/* Card do Perfil com Capa e Visual Otimizados */}

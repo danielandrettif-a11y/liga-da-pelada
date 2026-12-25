@@ -1,9 +1,8 @@
 import { RosterDirectory } from "@/components/RosterDirectory";
 import { getRosterGroups } from "@/lib/actions/players";
 import { getUnreadRosterPlayers } from "@/lib/actions/registrations";
-import { getSeasonPassDashboard } from "@/lib/actions/fantasy";
-import { getAllPlayersEquippedCosmeticsMap, getMyCosmeticsDashboard, type EquippedCosmeticsSummary } from "@/lib/actions/cosmetics";
-import { SeasonPassExperience } from "@/components/fantasy/SeasonPassExperience";
+import { redirect } from "next/navigation";
+import { getAllPlayersEquippedCosmeticsMap, type EquippedCosmeticsSummary } from "@/lib/actions/cosmetics";
 import { CollectiveRoom } from "@/components/CollectiveRoom";
 import { getCollectiveRoom } from "@/lib/actions/collective";
 import { getSelectedLeague } from "@/lib/league-context";
@@ -18,14 +17,11 @@ export default async function JogadoresPage({ searchParams }: PageProps<"/jogado
   const shouldLoadPass = !tournamentMode && (view === "pass" || tab === "passe" || typeof reward === "string");
   const initialFilter = filter === "players" || filter === "wags" || filter === "supporters" ? filter : "all";
   const initialStatsMode = stats === "friendly" ? "friendly" : "ranked";
-  const passDataRequest = shouldLoadPass
-    ? Promise.all([getSeasonPassDashboard(), getMyCosmeticsDashboard()]).then(([pass, cosmetics]) => ({ pass, cosmetics }))
-    : Promise.resolve(null);
-  const [rankedRoster, friendlyRoster, unreadRoster, passData, cosmeticsMap, collectiveRoom] = await Promise.all([
+  if (shouldLoadPass) redirect("/meu-perfil?aba=trilha");
+  const [rankedRoster, friendlyRoster, unreadRoster, cosmeticsMap, collectiveRoom] = await Promise.all([
     getRosterGroups("official"),
     tournamentMode ? Promise.resolve(null) : getRosterGroups("friendly"),
     getUnreadRosterPlayers(),
-    passDataRequest,
     getAllPlayersEquippedCosmeticsMap(),
     shouldLoadCollective ? getCollectiveRoom() : Promise.resolve(null),
   ]);
@@ -49,12 +45,9 @@ export default async function JogadoresPage({ searchParams }: PageProps<"/jogado
         playerCosmetics={playerCosmetics}
         unreadPlayerIds={unreadRoster.playerIds}
         unreadSeenThrough={unreadRoster.seenThrough}
-        initialView={shouldLoadCollective && isCompleteLeague ? "collective" : shouldLoadPass && isCompleteLeague ? "pass" : "roster"}
+        initialView={shouldLoadCollective && isCompleteLeague ? "collective" : "roster"}
         initialFilter={initialFilter}
         initialStatsMode={initialStatsMode}
-        seasonPassProgress={passData?.pass.progress}
-        seasonPassMaxProgress={passData?.pass.maxProgress}
-        seasonPass={passData ? <SeasonPassExperience pass={passData.pass} cosmetics={passData.cosmetics} rewardId={typeof reward === "string" ? reward : undefined} /> : undefined}
         collective={collectiveRoom ? <CollectiveRoom room={collectiveRoom} /> : undefined}
         collectiveLoaded={shouldLoadCollective}
         showCollective={isCompleteLeague}

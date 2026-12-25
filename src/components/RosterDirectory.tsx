@@ -160,7 +160,7 @@ export function RosterDirectory({ officialPlayers, activeGuests, wags, supporter
       setView("pass");
       return;
     }
-    startPassTransition(() => router.push("/jogadores?view=pass"));
+    startPassTransition(() => router.push("/meu-perfil?aba=trilha"));
   }
 
   function openCollective() {

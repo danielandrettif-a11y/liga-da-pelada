@@ -34,6 +34,15 @@ async function getSelectedFantasySeasonId(client: Parameters<typeof readFantasyS
   return readFantasySeasonId(client, league.id, season.id);
 }
 
+export async function getMyAccountCosmetics(): Promise<CosmeticsDashboard> {
+  const account = await getCurrentAccount();
+  if (!account.user) return emptyCosmeticsDashboard;
+  const rows = await readCosmeticsDashboardRows(account.client, {
+    userId: account.user.id, leagueId: null, seasonId: null, isAdmin: false,
+  });
+  return rows ? buildCosmeticsDashboard(rows) : emptyCosmeticsDashboard;
+}
+
 export async function getMyCosmeticsDashboard(): Promise<CosmeticsDashboard> {
   const account = await getCurrentAccount();
   if (!account.user) return emptyCosmeticsDashboard;
