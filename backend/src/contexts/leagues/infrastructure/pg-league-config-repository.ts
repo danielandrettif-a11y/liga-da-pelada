@@ -45,6 +45,7 @@ export function pgLeagueConfigRepository(pool: Pool): LeagueConfigRepository {
             SELECT league.id,
                    league.name,
                    league.match_duration,
+                   league.goals_to_finish,
                    league.players_per_team,
                    league.teams_per_round,
                    league.preseason_enabled,
